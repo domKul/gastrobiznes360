@@ -37,6 +37,7 @@ import {
   month,
   money,
   categoryLabel,
+  FOOD_CATEGORY,
   ownerLabel,
   showDate,
 } from "./data";
@@ -44,8 +45,7 @@ import {
 import { Charts, StockChart } from "./charts";
 import { InvoiceLines } from "./invoice-lines";
 import { FoodCosts } from "./food-costs";
-import { FoodProductList } from "./food-product-list";
-import { FOOD_CATEGORY } from "./food-products";
+import { PurchaseProductList } from "./purchase-product-list";
 import { PrintReport, type PrintMode } from "./print-report";
 
 const LOGIN_ANIMATION_MS = 2250;
@@ -1309,11 +1309,15 @@ export default function App() {
                   </div>
                 )}
                 {screen === "docs" &&
-                  category === FOOD_CATEGORY &&
+                  category &&
                   documentType !== "sale" &&
+                  documentType !== "inventory" &&
+                  documentType !== "pos" &&
                   !deleting && (
-                    <FoodProductList
-                      invoices={allRegistry ? data.docs : r.ok}
+                    <PurchaseProductList
+                      key={category}
+                      category={category}
+                      invoices={list}
                       query={query}
                       openInvoice={(id) => {
                         pick(id);
