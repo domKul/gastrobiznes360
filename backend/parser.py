@@ -174,7 +174,13 @@ def xml_data(data):
             }
         )
     sums = [cents(n.text) for n in fa if n.tag.startswith("P_13_")]
+    kind = fa.findtext("RodzajFaktury") or ""
     return {
+        "kind": "korygująca"
+        if kind.startswith("KOR")
+        else "podstawowa"
+        if kind == "VAT"
+        else "",
         "number": clean(fa.findtext("P_2")),
         "date": iso(fa.findtext("P_1")),
         "seller": clean(root.findtext("Podmiot1/DaneIdentyfikacyjne/Nazwa")),
@@ -182,9 +188,7 @@ def xml_data(data):
         "buyer": clean(root.findtext("Podmiot2/DaneIdentyfikacyjne/NIP")),
         "lines": lines,
         "expected": sum(sums) if sums else None,
-        "warning": ""
-        if fa.findtext("RodzajFaktury") in ("VAT", "KOR")
-        else "Sprawdź rodzaj faktury.",
+        "warning": "" if kind in ("VAT", "KOR") else "Sprawdź rodzaj faktury.",
     }
 
 

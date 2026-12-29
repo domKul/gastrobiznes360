@@ -960,3 +960,30 @@ select {
 }
 
 .login-remember { align-items: center; gap: .55rem; }
+
+.metrics .product-list-link { justify-content: flex-start; padding: 3px 0; font-size: .82rem; gap: .35rem; }
+.food-product-list { margin-block: 1rem; padding: 1rem; border: 1px solid var(--line); border-radius: 16px; }
+.food-product-title { flex-wrap: wrap; gap: .5rem; }
+.food-product-title h3 { margin: 0; }
+.food-product { border-top: 1px solid var(--line); }
+.food-product summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, .8fr);
+  align-items: center;
+  gap: .7rem;
+  padding: .8rem .35rem;
+  cursor: pointer;
+  list-style: none;
+}
+.food-product summary::-webkit-details-marker { display: none; }
+.food-product summary:hover, .food-product[open] summary { background: #edf4ee; }
+.food-product summary small, .food-product summary b { display: block; }
+.food-product-name { display: inline-flex; align-items: center; gap: .4rem; overflow-wrap: anywhere; min-width: 0; }
+.food-product-name svg { flex: none; }
+.food-product[open] .food-product-name svg { transform: rotate(90deg); }
+.food-product .caption, .food-product .scroll { margin: .55rem .35rem; }
+.food-product .scroll button { text-decoration: underline; }
+.food-product-list > .outline { margin-top: .75rem; }
+@media (max-width: 720px) {
+  .food-product summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem .8rem; }
+}
