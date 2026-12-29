@@ -4,6 +4,7 @@ from django.db import models
 class Restaurant(models.Model):
     name = models.CharField(max_length=100)
     nip = models.CharField(max_length=10, blank=True)
+    ksef_unit = models.CharField(max_length=16, default="", db_default="", blank=True)
     users = models.ManyToManyField("auth.User", blank=True)
 
     def __str__(self):
@@ -96,3 +97,36 @@ class RecipeIngredient(models.Model):
 
     class Meta:
         ordering = ("position",)
+
+
+class KsefConnection(models.Model):
+    nip = models.CharField(max_length=10, unique=True)
+    encrypted_token = models.TextField()
+    start = models.DateField()
+    automatic = models.BooleanField(default=False)
+    cursors = models.JSONField(default=dict)
+    next_run = models.DateTimeField(null=True, db_index=True)
+    lease = models.UUIDField(null=True)
+    lease_until = models.DateTimeField(null=True)
+    last_sync = models.DateTimeField(null=True)
+    last_count = models.PositiveIntegerField(default=0)
+    error = models.TextField(blank=True)
+
+
+class KsefInvoice(models.Model):
+    connection = models.ForeignKey(KsefConnection, on_delete=models.CASCADE)
+    number = models.CharField(max_length=64)
+    reference = models.CharField(max_length=256, blank=True)
+    issue_date = models.DateField(null=True)
+    seller = models.CharField(max_length=240, blank=True)
+    source = models.BinaryField(null=True)
+    units = models.JSONField(default=list)
+    assigned_at = models.DateTimeField(null=True)
+    invoice = models.ForeignKey(Invoice, on_delete=models.SET_NULL, null=True)
+
+    class Meta:
+        constraints = (
+            models.UniqueConstraint(
+                fields=("connection", "number"), name="unique_ksef_invoice"
+            ),
+        )

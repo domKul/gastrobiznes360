@@ -25,6 +25,7 @@ from .audit import delete_documents, record
 from .categories import CATEGORIES, invoice_direction, rule_key
 from .inventory import inventory_preview, inventory_totals
 from .jobs import enqueue, post_document
+from .ksef_views import ksef_api
 from .models import AuditEvent, Invoice, Period, Restaurant
 from .parser import Invalid, cents, finalize
 from .photo_invoice import is_photo, photo_preview, reviewed_photo
@@ -456,6 +457,7 @@ urlpatterns = [
     path("admin/", admin_site.urls),
     path("assets/<path:path>", serve, {"document_root": settings.STATIC_ROOT}),
     path("api/session", session),
+    path("api/ksef", ksef_api),
     path("api/recipes", recipe_api),
     path("api/recipes/<int:recipe_id>", recipe_api),
     path("api/recipes/<int:recipe_id>/photo", recipe_photo),

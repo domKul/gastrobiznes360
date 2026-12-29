@@ -11,6 +11,7 @@ x-runtime: &runtime
     DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?}
     GASTRO_HOSTS: ${GASTRO_HOSTS:-localhost,127.0.0.1}
     GASTRO_HTTPS: ${GASTRO_HTTPS:-0}
+    GASTRO_KSEF_ENV: ${GASTRO_KSEF_ENV:-production}
 services:
   db:
     image: postgres:17-alpine
@@ -45,5 +46,11 @@ services:
       app:
         condition: service_healthy
     command: python manage.py worker
+  ksef:
+    <<: *runtime
+    depends_on:
+      app:
+        condition: service_healthy
+    command: python manage.py ksef_worker
 volumes:
   pgdata:
