@@ -73,9 +73,7 @@ class Recipe(models.Model):
         SAUCE = "sauce", "Sos"
 
     author = models.ForeignKey("auth.User", on_delete=models.SET_NULL, null=True)
-    restaurant = models.ForeignKey(
-        Restaurant, on_delete=models.CASCADE, null=True, blank=True
-    )
+    restaurants = models.ManyToManyField(Restaurant, blank=True, related_name="recipes")
     name = models.CharField(max_length=140)
     kind = models.CharField(max_length=5, choices=Kind.choices)
     yield_quantity = models.DecimalField(max_digits=10, decimal_places=3)

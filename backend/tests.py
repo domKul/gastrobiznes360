@@ -462,11 +462,10 @@ class RecipeTests(TestCase):
         self.place.users.add(self.author, self.colleague)
         self.client.force_login(self.author)
 
-    def form(self, name, kind, restaurant=None, ingredients=None):
+    def form(self, name, kind, ingredients=None):
         return {
             "name": name,
             "kind": kind,
-            "restaurant": restaurant or "",
             "yield": "500" if kind == "sauce" else "2",
             "instructions": "Wymieszaj składniki.",
             "ingredients": json.dumps(
@@ -474,17 +473,28 @@ class RecipeTests(TestCase):
             ),
         }
 
-    def test_two_dishes_reuse_one_sauce_in_separate_quantities(self):
-        sauce = self.client.post(
-            "/api/recipes", self.form("Sos czosnkowy", "sauce", self.place.pk)
+    def share(self, recipe_id, *places):
+        return self.client.post(
+            f"/api/recipes/{recipe_id}",
+            {"action": "share", "restaurants": json.dumps(places)},
         )
+
+    def listed(self):
+        return {
+            entry["id"]: entry
+            for entry in self.client.get("/api/recipes").json()["recipes"]
+        }
+
+    def test_two_dishes_reuse_one_sauce_in_separate_quantities(self):
+        sauce = self.client.post("/api/recipes", self.form("Sos czosnkowy", "sauce"))
         self.assertEqual(sauce.status_code, 201)
         sauce_id = sauce.json()["recipe"]["id"]
 
+        dish_ids = []
         for name, quantity in [("Burger", "35"), ("Wrap", "50")]:
             ingredients = [{"component": sauce_id, "quantity": quantity}]
             dish = self.client.post(
-                "/api/recipes", self.form(name, "dish", self.place.pk, ingredients)
+                "/api/recipes", self.form(name, "dish", ingredients)
             )
             self.assertEqual(dish.status_code, 201, dish.content)
             row = dish.json()["recipe"]["ingredients"][0]
@@ -492,29 +502,48 @@ class RecipeTests(TestCase):
                 (row["componentName"], row["unit"]), ("Sos czosnkowy", "g")
             )
             self.assertEqual(row["quantity"], quantity + ".000")
+            dish_ids.append(dish.json()["recipe"]["id"])
 
-        mismatch = self.client.post(
-            "/api/recipes", self.form("Prywatne danie", "dish", ingredients=ingredients)
-        )
-        self.assertEqual(mismatch.status_code, 400)
+        other = Restaurant.objects.create(name="Drugi lokal")
+        other.users.add(self.author)
+        forbidden = Restaurant.objects.create(name="Brak dostępu")
+        dish_id = dish_ids[0]
+        self.assertEqual(self.share(dish_id, forbidden.pk).status_code, 400)
+        self.assertEqual(self.share(dish_id, self.place.pk, other.pk).status_code, 200)
+        sauce = self.listed()[sauce_id]
+        self.assertEqual(sauce["sharedRestaurants"], [])
+        self.assertEqual(sauce["restaurants"], [self.place.pk, other.pk])
         delete = self.client.post(f"/api/recipes/{sauce_id}", {"action": "delete"})
         self.assertEqual(delete.status_code, 400)
 
-        listed = self.client.get("/api/recipes")
-        self.assertEqual(len(listed.json()["recipes"]), 3)
-        self.place.delete()
-        self.assertFalse(Recipe.objects.exists())
+        self.client.force_login(self.colleague)
+        self.assertEqual(set(self.listed()), {sauce_id, dish_id})
+        self.assertEqual(self.listed()[sauce_id]["restaurants"], [self.place.pk])
+        self.assertEqual(self.share(dish_id).status_code, 403)
+        foreign = self.client.post(
+            "/api/recipes", self.form("Danie pracownika", "dish", ingredients)
+        )
+        self.assertEqual(foreign.status_code, 400)
+        self.client.force_login(self.author)
+        self.assertEqual(self.share(dish_id, other.pk).status_code, 200)
+        self.client.force_login(self.colleague)
+        self.assertFalse(self.listed())
+        other.delete()
+        self.assertEqual(Recipe.objects.count(), 3)
+        self.client.force_login(self.author)
+        self.assertEqual(self.listed()[sauce_id]["restaurants"], [])
 
     def test_private_recipe_and_photo_access(self):
         image = BytesIO()
         Image.new("RGB", (20, 20)).save(image, "PNG")
-        data = self.form("Danie Bistro", "dish", self.place.pk)
+        data = self.form("Danie Bistro", "dish")
         data["photo"] = SimpleUploadedFile("danie.png", image.getvalue(), "image/png")
         response = self.client.post("/api/recipes", data)
         self.assertEqual(response.status_code, 201, response.content)
         recipe = response.json()["recipe"]
         self.assertTrue(recipe["photo"])
         path = f"/api/recipes/{recipe['id']}"
+        self.assertEqual(self.share(recipe["id"], self.place.pk).status_code, 200)
 
         private = self.client.post("/api/recipes", self.form("Moje danie", "dish"))
         self.assertEqual(private.status_code, 201)

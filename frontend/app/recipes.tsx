@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -6,6 +6,7 @@ import {
   CookingPot,
   Plus,
   Search,
+  Share2,
   Trash2,
 } from "lucide-react";
 import { api, type Place } from "./data";
@@ -25,7 +26,8 @@ type Recipe = {
   kind: Kind;
   yield: string;
   instructions: string;
-  restaurant: number | null;
+  restaurants: number[];
+  sharedRestaurants: number[];
   author: number | null;
   photo: boolean;
   updated: string;
@@ -34,7 +36,7 @@ type Recipe = {
 };
 type Draft = Pick<
   Recipe,
-  "name" | "kind" | "yield" | "instructions" | "restaurant" | "ingredients"
+  "name" | "kind" | "yield" | "instructions" | "ingredients"
 >;
 
 const kinds = { dish: "Danie", sauce: "Sos" };
@@ -70,16 +72,12 @@ function RecipePhoto({ recipe }: { recipe: Recipe }) {
 
 function RecipeEditor({
   recipe,
-  restaurant,
-  places,
   recipes,
   user,
   cancel,
   saved,
 }: {
   recipe?: Recipe;
-  restaurant: number | null;
-  places: Place[];
   recipes: Recipe[];
   user: number | null;
   cancel: () => void;
@@ -91,7 +89,6 @@ function RecipeEditor({
           name: recipe.name,
           kind: recipe.kind,
           instructions: recipe.instructions,
-          restaurant: recipe.restaurant,
           yield: measure(recipe.yield).replace(/\s/g, ""),
           ingredients: recipe.ingredients.map((row) => ({
             ...row,
@@ -103,7 +100,6 @@ function RecipeEditor({
           kind: "dish",
           yield: "1",
           instructions: "",
-          restaurant,
           ingredients: [newIngredient()],
         },
   );
@@ -112,9 +108,8 @@ function RecipeEditor({
   const sauces = recipes.filter(
     (entry) =>
       entry.kind === "sauce" &&
-      entry.restaurant === draft.restaurant &&
-      (draft.restaurant !== null ||
-        entry.author === (recipe ? recipe.author : user)),
+      entry.author !== null &&
+      entry.author === (recipe ? recipe.author : user),
   );
   function patch(change: Partial<Draft>) {
     setDraft((current) => ({ ...current, ...change }));
@@ -196,24 +191,6 @@ function RecipeEditor({
             </select>
           </label>
           <label>
-            Restauracja
-            <select
-              value={draft.restaurant ?? ""}
-              onChange={(e) =>
-                patch({
-                  restaurant: e.target.value ? Number(e.target.value) : null,
-                })
-              }
-            >
-              <option value="">Moja biblioteka</option>
-              {places.map((place) => (
-                <option value={place.id} key={place.id}>
-                  {place.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
             {draft.kind === "dish"
               ? "Liczba porcji"
               : "Wydajność gotowego sosu w g"}
@@ -285,7 +262,7 @@ function RecipeEditor({
                 >
                   {!sauces.some((sauce) => sauce.id === row.component) && (
                     <option value={row.component}>
-                      Sos spoza wybranej biblioteki
+                      {row.componentName || "Powiązany sos"}
                     </option>
                   )}
                   {sauces.map((sauce) => (
@@ -370,6 +347,101 @@ function RecipeEditor({
   );
 }
 
+function RecipeSharing({
+  recipe,
+  places,
+  cancel,
+  saved,
+}: {
+  recipe: Recipe;
+  places: Place[];
+  cancel: () => void;
+  saved: () => Promise<void>;
+}) {
+  const [selected, select] = useState(recipe.sharedRestaurants);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData();
+    data.set("action", "share");
+    data.set("restaurants", JSON.stringify(selected));
+    setBusy(true);
+    setNotice("");
+    try {
+      await api("recipes/" + recipe.id, data);
+      await saved();
+    } catch (error) {
+      setNotice(
+        error instanceof Error
+          ? error.message
+          : "Nie udało się zapisać udostępnienia.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="recipe-sharing" onSubmit={submit}>
+      <fieldset disabled={busy}>
+        <legend>Udostępnij restauracjom</legend>
+        {!places.length && <p>Dodaj restaurację, aby udostępnić recepturę.</p>}
+        {places.map((place) => (
+          <label className="check recipe-checkbox" key={place.id}>
+            <input
+              type="checkbox"
+              checked={selected.includes(place.id)}
+              onChange={(event) =>
+                select(
+                  event.target.checked
+                    ? [...selected, place.id]
+                    : selected.filter((id) => id !== place.id),
+                )
+              }
+            />
+            {place.name}
+            {recipe.restaurants.includes(place.id) &&
+              !recipe.sharedRestaurants.includes(place.id) && (
+                <small> · dostęp przez udostępnione danie</small>
+              )}
+          </label>
+        ))}
+        {recipe.kind === "dish" &&
+          recipe.ingredients.some((row) => row.component) && (
+            <p className="caption">
+              Restauracje uzyskają też dostęp do receptur sosów użytych w tym
+              daniu.
+            </p>
+          )}
+      </fieldset>
+      {notice && (
+        <p className="warning" role="alert">
+          {notice}
+        </p>
+      )}
+      <div className="actions">
+        <button
+          type="button"
+          className="outline"
+          onClick={cancel}
+          disabled={busy}
+        >
+          Anuluj
+        </button>
+        <button
+          type="submit"
+          className="primary"
+          disabled={busy || !places.length}
+        >
+          Zapisz udostępnienie
+        </button>
+      </div>
+    </form>
+  );
+}
+
 export function Recipes({
   restaurant,
   places,
@@ -383,6 +455,7 @@ export function Recipes({
   const [user, setUser] = useState<number | null>(null);
   const [selection, select] = useState<number>();
   const [editing, edit] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [query, search] = useState("");
   const [kind, filter] = useState<Kind | "all">("all");
   const [scope, setScope] = useState("all");
@@ -390,6 +463,7 @@ export function Recipes({
   const [notice, setNotice] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const refreshVersion = useRef(0);
 
   useEffect(() => {
     let current = true;
@@ -414,14 +488,19 @@ export function Recipes({
   const selected = recipes.find(({ id }) => id === selection);
   const placeName = (id: number | null) =>
     places.find((place) => place.id === id)?.name ?? "Moja biblioteka";
+  const availability = (recipe: Recipe) =>
+    places
+      .filter((place) => recipe.restaurants.includes(place.id))
+      .map((place) => place.name)
+      .join(", ") || "Bez udostępnienia";
   const list = recipes.filter(
     (recipe) =>
       (restaurant !== null
-        ? recipe.restaurant === restaurant
+        ? recipe.restaurants.includes(restaurant)
         : scope === "all" ||
           (scope === "personal"
-            ? recipe.restaurant === null
-            : recipe.restaurant === Number(scope))) &&
+            ? !recipe.restaurants.length
+            : recipe.restaurants.includes(Number(scope)))) &&
       (kind === "all" || recipe.kind === kind) &&
       recipe.name
         .toLocaleLowerCase("pl-PL")
@@ -431,6 +510,15 @@ export function Recipes({
     select(id);
     setNotice("");
     setConfirmDelete(false);
+    setSharing(false);
+  }
+  async function refreshRecipes() {
+    const version = ++refreshVersion.current;
+    const { recipes } = await api("recipes");
+    if (version === refreshVersion.current) setRecipes(recipes);
+  }
+  function refreshAfterChange() {
+    refreshRecipes().catch((error: Error) => setNotice(error.message));
   }
   async function remove() {
     if (!selected) return;
@@ -442,6 +530,7 @@ export function Recipes({
       await api("recipes/" + selected.id, data);
       setRecipes((current) => current.filter(({ id }) => id !== selected.id));
       open();
+      refreshAfterChange();
       notify("Usunięto recepturę.");
     } catch (error) {
       setNotice(
@@ -464,7 +553,7 @@ export function Recipes({
             Receptury<span>.</span>
           </h1>
         </div>
-        {!selected && !editing && (
+        {restaurant === null && !selected && !editing && (
           <button
             className="primary"
             type="button"
@@ -485,10 +574,8 @@ export function Recipes({
       ) : editing ? (
         <RecipeEditor
           recipe={selected}
-          restaurant={restaurant}
           recipes={recipes}
           user={user}
-          places={places}
           cancel={() => edit(false)}
           saved={(recipe) => {
             setRecipes((current) =>
@@ -498,6 +585,7 @@ export function Recipes({
             );
             open(recipe.id);
             edit(false);
+            refreshAfterChange();
             notify("Zapisano recepturę.");
           }}
         />
@@ -510,7 +598,10 @@ export function Recipes({
             <RecipePhoto recipe={selected} />
             <div className="recipe-detail-body">
               <small>
-                {kinds[selected.kind]} · {placeName(selected.restaurant)}
+                {kinds[selected.kind]} ·{" "}
+                {restaurant === null
+                  ? availability(selected)
+                  : placeName(restaurant)}
               </small>
               <h2>{selected.name}</h2>
               <p>
@@ -546,8 +637,19 @@ export function Recipes({
                   <p className="recipe-instructions">{selected.instructions}</p>
                 </>
               )}
-              {selected.editable && (
+              {restaurant === null && selected.editable && (
                 <div className="actions recipe-card-actions">
+                  <button
+                    type="button"
+                    className="outline"
+                    aria-expanded={sharing}
+                    onClick={() => {
+                      setConfirmDelete(false);
+                      setSharing(!sharing);
+                    }}
+                  >
+                    <Share2 size={16} /> Udostępnij
+                  </button>
                   <button
                     type="button"
                     className="outline"
@@ -561,11 +663,27 @@ export function Recipes({
                   <button
                     type="button"
                     className="outline recipe-delete"
-                    onClick={() => setConfirmDelete(true)}
+                    onClick={() => {
+                      setSharing(false);
+                      setConfirmDelete(true);
+                    }}
                   >
                     Usuń
                   </button>
                 </div>
+              )}
+              {sharing && (
+                <RecipeSharing
+                  key={selected.id}
+                  recipe={selected}
+                  places={places}
+                  cancel={() => setSharing(false)}
+                  saved={async () => {
+                    await refreshRecipes();
+                    setSharing(false);
+                    notify("Zapisano udostępnienie.");
+                  }}
+                />
               )}
               {confirmDelete && (
                 <div className="warning">
@@ -619,7 +737,7 @@ export function Recipes({
                 onChange={(e) => setScope(e.target.value)}
               >
                 <option value="all">Wszystkie dostępne</option>
-                <option value="personal">Moja biblioteka</option>
+                <option value="personal">Bez udostępnienia</option>
                 {places.map((place) => (
                   <option key={place.id} value={place.id}>
                     {place.name}
@@ -636,7 +754,10 @@ export function Recipes({
                     <RecipePhoto recipe={recipe} />
                     <div className="recipe-card-caption">
                       <small>
-                        {kinds[recipe.kind]} · {placeName(recipe.restaurant)}
+                        {kinds[recipe.kind]} ·{" "}
+                        {restaurant === null
+                          ? availability(recipe)
+                          : placeName(restaurant)}
                       </small>
                       <strong>
                         {recipe.name} <ArrowUpRight size={17} />
@@ -651,7 +772,13 @@ export function Recipes({
               ))}
             </div>
           ) : (
-            !notice && <p className="box">Brak receptur w tym widoku.</p>
+            !notice && (
+              <p className="box">
+                {restaurant === null
+                  ? "Brak receptur w tym widoku."
+                  : "Brak udostępnionych receptur w tym widoku."}
+              </p>
+            )
           )}
         </>
       )}
