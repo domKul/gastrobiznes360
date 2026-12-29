@@ -944,14 +944,14 @@ select {
 .reconciliation-status li + li { margin-top: .35rem; }
 
 .login-flame {
-  animation: login-departure var(--login-animation, 1400ms) ease-in both;
+  animation: login-departure var(--login-animation, 2250ms) ease-in both;
   pointer-events: none;
 }
 .login-arrived {
   animation: login-arrival 400ms ease-out both;
 }
 @keyframes login-departure {
-  0%, 72% { opacity: 1; }
+  0%, 84% { opacity: 1; }
   100% { opacity: .12; }
 }
 @keyframes login-arrival {

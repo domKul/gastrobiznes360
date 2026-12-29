@@ -249,3 +249,48 @@ export function Kitchen({ flare = false }: { flare?: boolean }) {
     </div>
   );
 }
+
+const loginFlameHeights = [
+  0.8, 1.08, 0.73, 1.2, 0.88, 1.14, 0.78, 1.2, 0.9, 1.06, 0.76, 1.14, 0.87,
+];
+
+export function LoginFlames() {
+  const silhouette =
+    "M-100 0C-108-62-44-48-65-111C-28-102-23-74-28-62C-45-131 25-164-1-246C59-201 74-149 44-95C73-109 86-124 78-152C128-112 73-40 103 0Z";
+  return (
+    <div className="login-fire-band" aria-hidden="true">
+      <svg viewBox="0 0 1200 300" preserveAspectRatio="none" focusable="false">
+        <defs>
+          <linearGradient id="login-fire-edge" x2="0" y2="1">
+            <stop stopColor="#f03a16" stopOpacity=".84" />
+            <stop offset=".48" stopColor="#f65b19" />
+            <stop offset="1" stopColor="#ffba38" />
+          </linearGradient>
+          <linearGradient id="login-fire-core" x2="0" y2="1">
+            <stop stopColor="#ff9327" stopOpacity=".1" />
+            <stop offset=".58" stopColor="#ffc552" stopOpacity=".92" />
+            <stop offset="1" stopColor="#fff0ac" />
+          </linearGradient>
+        </defs>
+        {loginFlameHeights.map((height, index) => (
+          <g
+            key={index}
+            transform={`translate(${index * 100} 300) scale(${index % 2 ? 1 : -1} ${height})`}
+          >
+            <g
+              className="login-fire-tongue"
+              style={{ animationDelay: `${(index * 37) % 115}ms` }}
+            >
+              <path d={silhouette} fill="url(#login-fire-edge)" />
+              <path
+                d={silhouette}
+                transform="scale(.67 .7)"
+                fill="url(#login-fire-core)"
+              />
+            </g>
+          </g>
+        ))}
+      </svg>
+    </div>
+  );
+}
