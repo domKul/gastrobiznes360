@@ -1,6 +1,4 @@
-import { type Invoice } from "./data";
-
-export const FOOD_CATEGORY = "Żywność";
+import type { Invoice } from "./data";
 
 type PurchaseLine = {
   invoice: Invoice;
@@ -31,7 +29,11 @@ function parseQuantity(raw: string | undefined) {
   return Number.isFinite(value) ? value : undefined;
 }
 
-export function foodProducts(invoices: Invoice[], query: string) {
+export function purchaseProducts(
+  invoices: Invoice[],
+  category: string,
+  query: string,
+) {
   const products = new Map<string, Product>();
   const search = query.trim().toLocaleLowerCase("pl-PL");
   for (const invoice of invoices) {
@@ -46,7 +48,7 @@ export function foodProducts(invoices: Invoice[], query: string) {
       info.kind === "korygująca" ||
       (!info.kind && info.lines?.some(({ value }) => value < 0));
     for (const [index, line] of (info.lines ?? []).entries()) {
-      if (line.category !== FOOD_CATEGORY) continue;
+      if (line.category !== category) continue;
       const name = line.name.trim().replace(/\s+/g, " ");
       if (
         search &&

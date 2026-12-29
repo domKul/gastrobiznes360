@@ -1,46 +1,48 @@
 import { useMemo, useState } from "react";
 import { ChevronRight } from "lucide-react";
-import { foodProducts } from "./food-products";
-import { money, showDate, type Invoice } from "./data";
+import { purchaseProducts } from "./purchase-products";
+import { categoryLabel, money, showDate, type Invoice } from "./data";
 
 const formatQuantity = new Intl.NumberFormat("pl-PL", {
   maximumFractionDigits: 6,
 });
 
-export function FoodProductList({
+export function PurchaseProductList({
   invoices,
+  category,
   query,
   openInvoice,
 }: {
   invoices: Invoice[];
+  category: string;
   query: string;
   openInvoice: (id: number) => void;
 }) {
   const products = useMemo(
-    () => foodProducts(invoices, query),
-    [invoices, query],
+    () => purchaseProducts(invoices, category, query),
+    [invoices, category, query],
   );
   const [limit, setLimit] = useState(25);
   const total = products.reduce((sum, product) => sum + product.total, 0);
   return (
-    <section className="food-product-list">
-      <div className="row food-product-title">
-        <h3>Produkty spożywcze</h3>
+    <section className="purchase-product-list">
+      <div className="row purchase-product-title">
+        <h3>Pozycje zakupowe · {categoryLabel(category)}</h3>
         <span>
           {products.length} pozycji · {money(total)} netto
         </span>
       </div>
       {!products.length ? (
-        <p>Brak rozliczonych zakupów spożywczych dla tych filtrów.</p>
+        <p>Brak rozliczonych pozycji zakupowych dla tych filtrów.</p>
       ) : (
         <>
           <p className="caption">
-            Rozwiń produkt, aby zobaczyć jego ceny i ilości na fakturach.
+            Rozwiń pozycję, aby zobaczyć jej ceny i ilości na fakturach.
           </p>
           {products.slice(0, limit).map((product) => (
-            <details className="food-product" key={product.key}>
+            <details className="purchase-product" key={product.key}>
               <summary>
-                <span className="food-product-name">
+                <span className="purchase-product-name">
                   <ChevronRight aria-hidden="true" size={16} />
                   <strong>{product.name}</strong>
                 </span>
@@ -140,7 +142,7 @@ export function FoodProductList({
               className="outline"
               onClick={() => setLimit((n) => n + 25)}
             >
-              Pokaż więcej produktów
+              Pokaż więcej pozycji
             </button>
           )}
         </>
