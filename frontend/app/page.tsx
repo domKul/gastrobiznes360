@@ -44,6 +44,8 @@ import {
 import { Charts, StockChart } from "./charts";
 import { InvoiceLines } from "./invoice-lines";
 import { FoodCosts } from "./food-costs";
+import { FoodProductList } from "./food-product-list";
+import { FOOD_CATEGORY } from "./food-products";
 import { PrintReport, type PrintMode } from "./print-report";
 
 const LOGIN_ANIMATION_MS = 1400;
@@ -921,6 +923,16 @@ export default function App() {
                     <div>
                       <span>Zakupy spożywcze</span>
                       <strong>{money(r.food)}</strong>
+                      <button
+                        type="button"
+                        className="product-list-link"
+                        onClick={() => {
+                          go("docs", FOOD_CATEGORY);
+                          filterType("purchase");
+                        }}
+                      >
+                        Pokaż produkty <ArrowRight size={14} />
+                      </button>
                     </div>
                     <div>
                       <span>Pozostałe zakupy</span>
@@ -1295,6 +1307,19 @@ export default function App() {
                     )}
                   </div>
                 )}
+                {screen === "docs" &&
+                  category === FOOD_CATEGORY &&
+                  documentType !== "sale" &&
+                  !deleting && (
+                    <FoodProductList
+                      invoices={allRegistry ? data.docs : r.ok}
+                      query={query}
+                      openInvoice={(id) => {
+                        pick(id);
+                        open("doc");
+                      }}
+                    />
+                  )}
                 {category && (
                   <p>
                     Rozliczone pozycje · {categoryLabel(category)} ·{" "}
