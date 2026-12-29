@@ -24,9 +24,10 @@ from .admin import admin_site
 from .audit import delete_documents, record
 from .categories import CATEGORIES, invoice_direction, rule_key
 from .inventory import inventory_preview, inventory_totals
-from .jobs import enqueue
+from .jobs import enqueue, post_document
 from .models import AuditEvent, Invoice, Period, Restaurant
-from .parser import Invalid, cents
+from .parser import Invalid, cents, finalize
+from .photo_invoice import is_photo, photo_preview, reviewed_photo
 from .recipe_views import recipe_api, recipe_photo
 from .roles import role_of
 
@@ -192,6 +193,18 @@ def api(req, action):
             filename=doc.name,
             content_type="application/octet-stream",
         )
+    if req.method == "GET" and action == "photo-preview":
+        doc = get_object_or_404(q, pk=p.get("id"))
+        if not is_photo(doc.name):
+            raise Http404
+        try:
+            response = FileResponse(
+                photo_preview(doc.name, doc.source), content_type="image/jpeg"
+            )
+        except Invalid:
+            raise Http404 from None
+        response["Cache-Control"] = "private, no-store"
+        return response
     if req.method != "POST":
         raise Http404
     if action == "inventory":
@@ -306,6 +319,44 @@ def api(req, action):
                 )
             delete_documents(req.user, place, locked, selection)
         return JsonResponse({"ok": True})
+    if action == "photo-invoice":
+        direction = p.get("direction")
+        if direction not in ("purchase", "sale"):
+            return error("Wybierz, czy to faktura zakupowa, czy sprzedażowa.")
+        with transaction.atomic():
+            list(
+                Restaurant.objects.select_for_update()
+                .order_by("pk")
+                .values_list("pk", flat=True)
+            )
+            doc = get_object_or_404(
+                q.select_for_update(), pk=p.get("id"), status="review"
+            )
+            if not doc.info.get("photoDraft"):
+                return error(
+                    "Ten dokument nie oczekuje na sprawdzenie odczytu zdjęcia."
+                )
+            try:
+                info = reviewed_photo(p, doc.info)
+                inferred = invoice_direction(info, place.nip)
+                if inferred != "unknown" and inferred != direction:
+                    return error("Rodzaj faktury nie zgadza się z NIP-em restauracji.")
+                info = finalize(info, doc.source)
+            except Invalid as exc:
+                return error(str(exc))
+            except (ValueError, InvalidOperation):
+                return error("Sprawdź pozycje i kwoty netto na fakturze.")
+            post_document(doc, info, confirmed_direction=direction)
+            if doc.status == "ok":
+                record(
+                    req.user,
+                    Action.APPROVE,
+                    place,
+                    id=doc.pk,
+                    plik=doc.name,
+                    rodzaj=direction,
+                )
+        return JsonResponse({"ok": True, "status": doc.status})
     if action == "change":
         with transaction.atomic():
             doc = get_object_or_404(q.select_for_update(), pk=p.get("id"))
@@ -340,6 +391,10 @@ def api(req, action):
                 doc.status = "review" if doc.info else "error"
                 audit_action = Action.RESTORE
             elif doc.status in ("review", "ok") and not doc.info.get("blocked"):
+                if doc.info.get("photoDraft"):
+                    return error(
+                        "Najpierw sprawdź i uzupełnij dane odczytane ze zdjęcia."
+                    )
                 if (
                     doc.info.get("mismatch")
                     and not (doc.status == "ok" and doc.info.get("mismatchAccepted"))

@@ -1,0 +1,55 @@
+.invoice-camera {
+  display: none;
+}
+
+@media (max-width: 1000px), (pointer: coarse) {
+  .invoice-camera {
+    display: inline-flex;
+  }
+}
+
+.photo-invoice-form h3 {
+  margin-bottom: 0;
+}
+
+.photo-invoice-fields,
+.photo-invoice-line {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.photo-invoice-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.photo-invoice-line {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(
+      0,
+      1.25fr
+    ) auto;
+  align-items: end;
+  border-top: 1px solid var(--line);
+  padding-top: 0.65rem;
+}
+
+.photo-invoice-preview summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.photo-invoice-preview img {
+  display: block;
+  width: 100%;
+  margin-top: 0.75rem;
+  border-radius: 0.65rem;
+}
+
+@media (max-width: 620px) {
+  .photo-invoice-line {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  }
+
+  .photo-invoice-line > label:first-child {
+    grid-column: 1 / -1;
+  }
+}

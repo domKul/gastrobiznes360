@@ -56,6 +56,10 @@ export type Invoice = {
     date?: string;
     number?: string;
     seller?: string;
+    vendor?: string;
+    buyer?: string;
+    photo?: boolean;
+    photoDraft?: boolean;
     kind?: string;
     total?: number;
     lines?: Item[];
