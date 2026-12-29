@@ -2063,21 +2063,41 @@ export default function App() {
             </p>
           )}
           {doc.status === "review" && doc.info.photoDraft && (
-            <PhotoInvoiceForm
-              key={doc.id}
-              invoice={doc}
-              place={place}
-              busy={busy}
-              error={error}
-              onSubmit={submit(async (f) => {
-                const result = await api("photo-invoice", f);
-                await refresh(place);
-                if (result.status === "ok") {
-                  close();
-                  notify("Rozliczono fakturę ze zdjęcia.");
-                }
-              })}
-            />
+            <>
+              <button
+                type="button"
+                className="outline"
+                disabled={busy}
+                onClick={() => {
+                  const f = new FormData();
+                  f.set("place", String(place));
+                  f.set("id", String(doc.id));
+                  lock(true);
+                  run(async () => {
+                    await api("retry-photo", f);
+                    await refresh(place);
+                    notify("Ponawiam odczyt zdjęcia.");
+                  }).finally(() => lock(false));
+                }}
+              >
+                <RotateCcw size={17} /> Odczytaj ponownie
+              </button>
+              <PhotoInvoiceForm
+                key={doc.id}
+                invoice={doc}
+                place={place}
+                busy={busy}
+                error={error}
+                onSubmit={submit(async (f) => {
+                  const result = await api("photo-invoice", f);
+                  await refresh(place);
+                  if (result.status === "ok") {
+                    close();
+                    notify("Rozliczono fakturę ze zdjęcia.");
+                  }
+                })}
+              />
+            </>
           )}
           {!pending(doc) &&
             doc.status !== "duplicate" &&

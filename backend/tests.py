@@ -13,6 +13,7 @@ from .jobs import enqueue, process_next
 from .models import Invoice, Recipe, Restaurant
 from .parser import parse
 from .photo_invoice import read_photo_text
+from .photo_layout import Word, read_photo_layout
 
 
 class ImportTests(TestCase):
@@ -63,6 +64,16 @@ Razem netto: 19,00
         self.assertEqual(preview["Content-Type"], "image/jpeg")
         self.assertEqual(preview["Cache-Control"], "private, no-store")
         self.assertTrue(b"".join(preview.streaming_content).startswith(b"\xff\xd8"))
+        retry = self.client.post(
+            "/api/retry-photo", {"place": self.place.pk, "id": job.pk}
+        )
+        self.assertEqual(retry.status_code, 200)
+        job.refresh_from_db()
+        self.assertEqual(job.status, "queue")
+        with patch("backend.jobs.scan_photo", return_value=read_photo_text("")):
+            self.assertTrue(process_next())
+        job.refresh_from_db()
+        self.assertEqual(job.info["lines"], draft["lines"])
         form = {
             "id": job.pk,
             "place": self.place.pk,
@@ -84,6 +95,50 @@ Razem netto: 19,00
         self.assertEqual(job.info["total"], 1900)
         self.assertEqual(
             [row["category"] for row in job.info["lines"]], ["Żywność", "Chemia"]
+        )
+
+    def test_photo_layout_reads_wrapped_columns_and_checks_net_total(self):
+        boxes = [
+            (0.72, 0.11, "Numer faktury"),
+            (0.72, 0.14, "FV/7/2026"),
+            (0.10, 0.20, "Sprzedawca"),
+            (0.49, 0.20, "Nabywca"),
+            (0.10, 0.23, "NIP: 1234567890"),
+            (0.49, 0.23, "NIP: 0000000000"),
+            (0.10, 0.25, "Nazwa: Hurtownia"),
+            (0.49, 0.25, "Nazwa: Bistro"),
+            (0.10, 0.34, "Data wystawienia, zgodnie z dokumentem: 29.12.2026"),
+            (0.15, 0.55, "Nazwa towaru lub usługi"),
+            (0.63, 0.55, "Miara"),
+            (0.66, 0.55, "Stawka podatku"),
+            (0.72, 0.57, "netto"),
+            (0.80, 0.57, "brutto"),
+            (0.15, 0.59, "Mleko UHT"),
+            (0.58, 0.59, "2"),
+            (0.63, 0.59, "szt."),
+            (0.66, 0.59, "5%"),
+            (0.82, 0.59, "10,50"),
+            (0.15, 0.64, "Mleczko CIF"),
+            (0.58, 0.64, "1"),
+            (0.63, 0.64, "szt."),
+            (0.66, 0.64, "23%"),
+            (0.82, 0.64, "11,07"),
+            (0.32, 0.72, "Kwota netto"),
+            (0.50, 0.72, "Kwota VAT"),
+            (0.68, 0.72, "Kwota brutto"),
+            (0.40, 0.74, "19,00"),
+            (0.58, 0.74, "2,57"),
+            (0.76, 0.74, "21,57"),
+        ]
+        result = read_photo_layout([Word(x, y, 0.01, text) for x, y, text in boxes])
+        self.assertEqual(
+            (result["number"], result["date"], result["seller"]),
+            ("FV/7/2026", "2026-12-29", "Hurtownia"),
+        )
+        self.assertEqual(result["expected"], 1900)
+        self.assertEqual(
+            [(row["name"], row["qty"], row["value"]) for row in result["lines"]],
+            [("Mleko UHT", "2", 1000), ("Mleczko CIF", "1", 900)],
         )
 
     def test_batch_and_retry(self):
