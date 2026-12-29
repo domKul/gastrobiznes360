@@ -1,0 +1,363 @@
+import { useState, useRef, useEffect, type ReactNode } from "react";
+import {
+  ArrowUpRight,
+  ArrowRight,
+  ChartNoAxesCombined,
+  ChefHat,
+  ChevronDown,
+  ChevronRight,
+  CircleAlert,
+  CookingPot,
+  FileUp,
+  House,
+  LogOut,
+  PanelLeft,
+  PanelRight,
+  Plus,
+  ReceiptText,
+  ShoppingBasket,
+  Store,
+  X,
+} from "lucide-react";
+import type { Place, Span, summary } from "./data";
+import { money, showDate, issue, pending } from "./data";
+import { Kitchen } from "./kitchen";
+import "./workspace.css";
+
+export type Screen = "start" | "home" | "docs" | "review";
+export type Destination = Screen | "upload";
+
+export function Mark() {
+  return (
+    <div className="brand">
+      <i>
+        <CookingPot size={24} />
+      </i>
+      GastroBiznes<sup>360</sup>
+    </div>
+  );
+}
+
+type WorkspaceProps = {
+  places: Place[];
+  current?: Place;
+  screen: Screen;
+  issues: number;
+  sending: boolean;
+  select: (id: number, destination: Destination) => void;
+  create?: () => void;
+  logout: () => void;
+  account: () => void;
+  children: ReactNode;
+};
+
+function Branch({
+  place,
+  active,
+  screen,
+  issues,
+  sending,
+  select,
+}: {
+  place: Place;
+  active: boolean;
+  screen: Screen;
+  issues: number;
+  sending: boolean;
+  select: WorkspaceProps["select"];
+}) {
+  const key = "gastro:expanded:" + place.id;
+  const [expanded, expand] = useState(
+    () => sessionStorage.getItem(key) === "yes" || active,
+  );
+  const foodKey = "gastro:food-expanded:" + place.id;
+  const [foodExpanded, expandFood] = useState(
+    () => sessionStorage.getItem(foodKey) === "yes",
+  );
+  function toggleFood(next: boolean) {
+    expandFood(next);
+    sessionStorage.setItem(foodKey, next ? "yes" : "no");
+  }
+  function toggle(next: boolean) {
+    expand(next);
+    if (!next) toggleFood(false);
+    sessionStorage.setItem(key, next ? "yes" : "no");
+  }
+  useEffect(() => {
+    if (active) toggle(true);
+  }, [active]);
+  const options = [
+    ["docs", "Faktury", ReceiptText],
+    ["review", "Do sprawdzenia", CircleAlert],
+    ["upload", "Dodaj faktury", FileUp],
+  ] as const;
+  return (
+    <div className={"branch" + (active ? " current" : "")}>
+      <div className="place-title">
+        <button
+          disabled={sending && !active}
+          title={place.name}
+          onClick={() => {
+            toggle(true);
+            select(place.id, "start");
+          }}
+        >
+          <i>
+            <Store />
+          </i>
+          <span>{place.name}</span>
+        </button>
+        <button
+          aria-controls={"options-" + place.id}
+          aria-label={(expanded ? "Zwiń " : "Rozwiń ") + place.name}
+          aria-expanded={expanded}
+          onClick={() => toggle(!expanded)}
+        >
+          <ChevronDown />
+        </button>
+      </div>
+      <div
+        id={"options-" + place.id}
+        className={"options" + (expanded ? " opened" : "")}
+        inert={!expanded}
+      >
+        <div>
+          <div className="rail">
+            <div className="food-section">
+              <button
+                disabled={sending && !active}
+                aria-current={active && screen === "home" ? "page" : undefined}
+                onClick={() => {
+                  toggleFood(true);
+                  select(place.id, "home");
+                }}
+              >
+                <ChartNoAxesCombined />
+                Food cost
+              </button>
+              <button
+                className="food-toggle"
+                aria-label={
+                  foodExpanded ? "Zwiń Food cost" : "Rozwiń Food cost"
+                }
+                aria-controls={"food-options-" + place.id}
+                aria-expanded={foodExpanded}
+                onClick={() => toggleFood(!foodExpanded)}
+              >
+                <ChevronDown />
+              </button>
+            </div>
+            <div
+              id={"food-options-" + place.id}
+              className={"options" + (foodExpanded ? " opened" : "")}
+              inert={!foodExpanded}
+            >
+              <div>
+                <div className="food-options">
+                  {options.map(([dest, label, Icon]) => (
+                    <button
+                      key={dest}
+                      disabled={sending && (!active || dest === "upload")}
+                      onClick={() => select(place.id, dest)}
+                      aria-current={
+                        active && screen === dest ? "page" : undefined
+                      }
+                    >
+                      <Icon />
+                      {label}
+                      {dest === "review" && active && issues > 0 && (
+                        <em>{issues}</em>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function Workspace({
+  places,
+  current,
+  screen,
+  issues,
+  sending,
+  select,
+  create,
+  logout,
+  account,
+  children,
+}: WorkspaceProps) {
+  const drawer = useRef<HTMLDialogElement>(null);
+  const [mobile, setMobile] = useState(false);
+  const [collapsed, collapse] = useState(false);
+  const [left, dockLeft] = useState(false);
+  useEffect(() => {
+    dockLeft(localStorage.getItem("gastro:dock") === "left");
+    const media = matchMedia("(max-width: 1000px)");
+    const update = () => {
+      drawer.current?.close();
+      setMobile(media.matches);
+    };
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  function navigate(id: number, destination: Destination) {
+    drawer.current?.close();
+    select(id, destination);
+  }
+  function add() {
+    drawer.current?.close();
+    create?.();
+  }
+  const panel = (
+    <aside className="restaurant-panel" aria-label="Nawigacja po restauracjach">
+      <div className="panel-brand">
+        <Mark />
+        <button
+          title="Zwiń panel"
+          aria-label="Zwiń panel"
+          onClick={() => (mobile ? drawer.current?.close() : collapse(true))}
+        >
+          {mobile ? <X /> : <PanelRight />}
+        </button>
+      </div>
+      <button
+        className="start-link"
+        aria-current={screen === "start" ? "page" : undefined}
+        onClick={() => navigate(current?.id || 0, "start")}
+      >
+        <House />
+        Strona główna
+      </button>
+      <div className="panel-heading">
+        Restauracje <span>{places.length}</span>
+      </div>
+      <div className="place-list">
+        {places.map((p) => (
+          <Branch
+            key={p.id}
+            place={p}
+            active={current?.id === p.id}
+            issues={issues}
+            screen={screen}
+            sending={sending}
+            select={navigate}
+          />
+        ))}
+      </div>
+      <div className="panel-account-actions">
+        <button
+          onClick={() => {
+            drawer.current?.close();
+            account();
+          }}
+        >
+          Moje konto
+        </button>
+        {create && (
+          <button className="add-place" onClick={add} disabled={sending}>
+            <Plus />
+            Dodaj restaurację
+          </button>
+        )}
+      </div>
+      <div className="panel-bottom">
+        <button onClick={logout} disabled={sending}>
+          <LogOut />
+          Wyloguj się
+        </button>
+        {!mobile && (
+          <button
+            title={
+              left
+                ? "Przenieś panel na prawą stronę"
+                : "Przenieś panel na lewą stronę"
+            }
+            aria-label={
+              left
+                ? "Przenieś panel na prawą stronę"
+                : "Przenieś panel na lewą stronę"
+            }
+            onClick={() => {
+              localStorage.setItem("gastro:dock", left ? "right" : "left");
+              dockLeft(!left);
+            }}
+          >
+            {left ? <PanelRight /> : <PanelLeft />}
+            {left ? "Na prawą" : "Na lewą"}
+          </button>
+        )}
+      </div>
+    </aside>
+  );
+  return (
+    <div
+      className={
+        "workspace" +
+        (collapsed ? " compact" : "") +
+        (left && !mobile ? " dock-left" : "")
+      }
+    >
+      <div className="work-area">
+        <div className="workspace-bar">
+          <button onClick={() => navigate(current?.id || 0, "start")}>
+            <House />
+            Start
+          </button>
+          {current && (
+            <>
+              <ChevronRight />
+              <strong>{current.name}</strong>
+            </>
+          )}
+          <button
+            aria-label="Otwórz panel restauracji"
+            className="panel-toggle"
+            onClick={() =>
+              mobile ? drawer.current?.showModal() : collapse(false)
+            }
+          >
+            <PanelRight />
+            Restauracje
+          </button>
+        </div>
+        {children}
+      </div>
+      {mobile ? (
+        <dialog
+          ref={drawer}
+          className="mobile-drawer"
+          onClick={(e) => {
+            if (e.target === drawer.current) drawer.current.close();
+          }}
+        >
+          {panel}
+        </dialog>
+      ) : (
+        !collapsed && panel
+      )}
+    </div>
+  );
+}
+
+export function StartPage() {
+  return (
+    <section className="welcome">
+      <div className="welcome-banner">
+        <div className="greeting">
+          <h1>
+            Biznes
+            <br /> <i>od kuchni.</i>
+          </h1>
+        </div>
+        <Kitchen />
+      </div>
+    </section>
+  );
+}

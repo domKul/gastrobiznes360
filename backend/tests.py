@@ -1,0 +1,448 @@
+from io import BytesIO
+from zipfile import ZipFile
+
+from django.test import TestCase
+from openpyxl import Workbook
+
+from .categories import classify
+from .jobs import enqueue, process_next
+from .models import Invoice, Restaurant
+from .parser import parse
+
+
+class ImportTests(TestCase):
+    def setUp(self):
+        self.place = Restaurant.objects.create(name="Test", nip="0000000000")
+
+    def test_batch_and_retry(self):
+        data = BytesIO()
+        with ZipFile(data, "w") as archive:
+            for n in range(30):
+                archive.writestr(
+                    f"{n}.csv",
+                    f"Data;Nr faktury;Nazwa;Wartość netto;Suma netto;NIP nabywcy;Dostawca\n"
+                    f"01.11.2026;A{n};Mleko UHT;1,21;1,21;0000000000;Test",
+                )
+            archive.writestr("error.pdf", b"unknown")
+        for _ in range(2):
+            enqueue(self.place, [("paczka.zip", data.getvalue())])
+            while process_next():
+                pass
+        self.assertEqual(Invoice.objects.filter(status="duplicate").count(), 30)
+        self.assertEqual(Invoice.objects.filter(status="error").count(), 2)
+        self.assertEqual(
+            sum(d.info["total"] for d in Invoice.objects.filter(status="ok")), 3630
+        )
+
+    def test_sheet(self):
+        out = BytesIO()
+        book = Workbook()
+        book.active.append(["Zakupy"])
+        book.active.append(
+            ["Towar", "Kwota netto", "Data wystawienia", "Numer faktury"]
+        )
+        book.active.append(["Mleczko CIF", 15.49, "2026-11-03", "F1"])
+        book.active.append(["Razem", 15.49])
+        book.save(out)
+        d = parse("faktura.xlsx", out.getvalue())
+        self.assertEqual(d["total"], 1549)
+        self.assertEqual(classify(d["lines"][0]["name"]), "Chemia")
+        self.assertEqual(classify("Mleczko kokosowe"), "Żywność")
+
+    def test_corrective_xml(self):
+        xml = b"""<Faktura xmlns="urn:example"><Fa><KodWaluty>PLN</KodWaluty>
+        <P_1>2026-11-15</P_1><P_2>KOR/11</P_2><P_13_1>-25.11</P_13_1>
+        <RodzajFaktury>KOR</RodzajFaktury>
+        <FaWiersz><P_7>Frytki</P_7><P_11>42.11</P_11><StanPrzed>1</StanPrzed></FaWiersz>
+        <FaWiersz><P_7>Frytki</P_7><P_11>17</P_11></FaWiersz></Fa></Faktura>"""
+        d = parse("kor.xml", xml)
+        self.assertEqual(d["total"], -2511)
+        self.assertFalse(d.get("mismatch"))
+
+    def test_private(self):
+        self.assertEqual(self.client.get("/api/report?place=1").status_code, 401)
+        self.assertEqual(self.client.post("/api/upload").status_code, 401)
+
+    def test_multiple_sheets_confirmation_delete_and_access(self):
+        from django.contrib.auth.models import User
+
+        book = Workbook()
+        for sheet, number in [
+            (book.active, "F1"),
+            (book.create_sheet(), "F1"),
+            (book.create_sheet(), "F2"),
+        ]:
+            sheet.append(
+                [
+                    "Data",
+                    "Nr faktury",
+                    "Nazwa",
+                    "Wartość netto",
+                    "Suma netto",
+                    "NIP nabywcy",
+                    "Dostawca",
+                ]
+            )
+            sheet.append(
+                ["2026-11-01", number, "Mleko", 10, 10, self.place.nip, "Dostawca"]
+            )
+        output = BytesIO()
+        book.save(output)
+        files = [("listopad.xlsx", output.getvalue())]
+        enqueue(self.place, files)
+        process_next()
+        self.assertEqual(
+            sorted(self.place.invoice_set.values_list("info__total", flat=True)),
+            [1000, 2000],
+        )
+        other = Restaurant.objects.create(name="Druga", nip="1111111111")
+        enqueue(other, files)
+        process_next()
+        doc = other.invoice_set.get(info__number="F1")
+        self.assertEqual(doc.status, "review")
+        self.assertEqual(doc.info["crossRestaurant"], self.place.pk)
+        user = User.objects.create_user("test@example.pl", password="test-haslo-start")
+        other.users.add(user)
+        self.client.force_login(user)
+        self.assertEqual(
+            self.client.get("/api/report", {"place": self.place.pk}).status_code, 404
+        )
+        form = {
+            "id": doc.pk,
+            "place": other.pk,
+            "category": ["Żywność", "Żywność"],
+            "direction": "purchase",
+        }
+        self.assertEqual(self.client.post("/api/change", form).status_code, 400)
+        form["confirmPlace"] = "on"
+        self.assertEqual(self.client.post("/api/change", form).status_code, 200)
+        doc.refresh_from_db()
+        self.assertEqual(doc.status, "ok")
+        self.assertEqual(
+            self.client.post("/api/change", {**form, "mode": "delete"}).status_code, 200
+        )
+        self.assertEqual(self.place.invoice_set.count(), 2)
+        self.assertFalse(Invoice.objects.filter(pk=doc.pk).exists())
+        self.assertEqual(
+            self.client.post(
+                "/api/password",
+                {
+                    "old": "test-haslo-start",
+                    "password": "nowe-test-haslo",
+                    "repeat": "nowe-test-haslo",
+                },
+            ).status_code,
+            200,
+        )
+        user.refresh_from_db()
+        self.assertTrue(user.check_password("nowe-test-haslo"))
+        self.assertTrue(self.client.get("/api/session").json()["logged"])
+
+    def test_inventory_in_invoice_queue_with_missing_price(self):
+        book = Workbook()
+        for sheet in [book.active, book.create_sheet("total")]:
+            sheet.append(
+                ["Nazwa", "Rodzaj towaru", "Ilość", "Cena netto", "Wartość netto"]
+            )
+            sheet.append(["Masło", "Nabiał", 2, 4, None])
+            sheet.append(["Rolada", "Dania gotowe", 32, None, None])
+        output = BytesIO()
+        book.save(output)
+        enqueue(self.place, [("grudzien.xlsx", output.getvalue())])
+        process_next()
+        doc = self.place.invoice_set.get()
+        self.assertEqual(doc.status, "inventory")
+        stock = doc.info["inventory"]
+        self.assertEqual(stock["skipped"], ["total"])
+        self.assertEqual(sum(g["value"] for g in stock["groups"]), 800)
+        self.assertEqual(stock["missing"][0]["name"], "Rolada")
+
+        from django.contrib.auth.models import User
+
+        self.client.force_login(User.objects.create_superuser("stock-admin"))
+
+        def assign(kind):
+            return self.client.post(
+                "/api/stock",
+                {
+                    "place": self.place.pk,
+                    "id": doc.pk,
+                    "start": "2026-12-01",
+                    "end": "2026-12-31",
+                    "kind": kind,
+                },
+            )
+
+        self.assertEqual(assign("opening").status_code, 200)
+        report = self.client.get("/api/report", {"place": self.place.pk}).json()
+        info = report["docs"][0]["info"]
+        self.assertEqual(info["stockTotals"]["food"], 800)
+        self.assertEqual(info["stockTotals"]["food_missing"], 1)
+        self.assertEqual(info["stockAssignment"]["kind"], "opening")
+        self.assertEqual(assign("intermediate").status_code, 200)
+        doc.refresh_from_db()
+        self.assertEqual(doc.info["stockAssignment"]["kind"], "intermediate")
+
+    def test_bulk_delete_is_atomic_and_restaurant_scoped(self):
+        import json
+
+        from django.contrib.auth.models import User
+
+        self.client.force_login(User.objects.create_superuser("admin"))
+        other = Restaurant.objects.create(name="Druga")
+        first = self.place.invoice_set.create(name="A", source=b"A")
+        second = self.place.invoice_set.create(name="B", source=b"B", status="reading")
+        foreign = other.invoice_set.create(name="C", source=b"C")
+
+        def delete(*docs):
+            return self.client.post(
+                "/api/delete",
+                {"place": self.place.pk, "ids": json.dumps([doc.pk for doc in docs])},
+            )
+
+        self.assertEqual(delete(first, foreign).status_code, 400)
+        self.assertEqual(delete(first, second).status_code, 400)
+        self.assertEqual(self.place.invoice_set.count(), 2)
+        second.status = "ok"
+        second.save(update_fields=["status"])
+        self.assertEqual(delete(first, second).status_code, 200)
+        self.assertFalse(self.place.invoice_set.exists())
+        self.assertTrue(other.invoice_set.filter(pk=foreign.pk).exists())
+
+    def test_confirm_mismatched_invoice_and_categorize_lines(self):
+        from django.contrib.auth.models import User
+
+        self.client.force_login(User.objects.create_superuser("invoice-admin"))
+        doc = self.place.invoice_set.create(
+            name="faktura.pdf",
+            source=b"source",
+            status="review",
+            info={
+                "mismatch": True,
+                "total": 226013,
+                "expected": 226016,
+                "lines": [{"name": "Towar", "value": 226013, "category": ""}],
+            },
+        )
+        form = {
+            "id": doc.pk,
+            "place": self.place.pk,
+            "category": "Żywność",
+            "direction": "purchase",
+        }
+        self.assertEqual(self.client.post("/api/change", form).status_code, 400)
+        form["confirmMismatch"] = "on"
+        self.assertEqual(self.client.post("/api/change", form).status_code, 200)
+        doc.refresh_from_db()
+        self.assertEqual(doc.status, "ok")
+        self.assertTrue(doc.info["mismatchAccepted"])
+        self.assertEqual(doc.info["lines"][0]["category"], "Żywność")
+        self.assertEqual(doc.info["total"], 226013)
+        self.assertEqual(doc.info["expected"], 226016)
+
+    def test_platform_roles_and_file_audit(self):
+        import json
+
+        from django.contrib.auth.models import Group, User
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        from .models import AuditEvent
+        from .roles import ADMIN_GROUP
+
+        owner = User.objects.create_user(
+            "owner@example.com", first_name="Anna", last_name="Nowak"
+        )
+        self.place.users.add(owner)
+        self.client.force_login(owner)
+        self.assertEqual(self.client.get("/admin/").status_code, 302)
+        restaurant = self.client.get("/api/restaurants").json()["places"][0]
+        self.assertEqual(restaurant["owners"], ["Anna Nowak"])
+        self.assertEqual(
+            self.client.post("/api/new", {"name": "Inna"}).status_code, 403
+        )
+
+        file = BytesIO()
+        with ZipFile(file, "w") as archive:
+            archive.writestr("faktura.csv", "test")
+        response = self.client.post(
+            "/api/upload",
+            {
+                "place": self.place.pk,
+                "files": SimpleUploadedFile("paczka.zip", file.getvalue()),
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        doc = self.place.invoice_set.get(batch=response.json()["batch"])
+        response = self.client.post(
+            "/api/delete", {"place": self.place.pk, "ids": json.dumps([doc.pk])}
+        )
+        self.assertEqual(response.status_code, 200)
+        upload = AuditEvent.objects.get(action="upload")
+        self.assertEqual(upload.actor, owner.username)
+        self.assertEqual(upload.details["pliki"], ["paczka.zip"])
+        deletion = AuditEvent.objects.get(action="delete")
+        self.assertEqual(deletion.details["dokumenty"][0]["plik"], "faktura.csv")
+
+        owner.groups.add(Group.objects.create(name=ADMIN_GROUP))
+        self.assertEqual(
+            self.client.get("/api/session").json()["role"], "administrator"
+        )
+        self.assertEqual(
+            self.client.post("/api/new", {"name": "Inna"}).status_code, 200
+        )
+        system = User.objects.create_superuser("system@example.com")
+        self.client.force_login(system)
+        self.assertEqual(self.client.get("/admin/auth/user/").status_code, 200)
+        self.assertEqual(
+            self.client.get(f"/admin/auth/user/{owner.pk}/change/").status_code, 200
+        )
+        self.assertEqual(
+            self.client.get(f"/admin/auth/user/{system.pk}/change/").status_code, 200
+        )
+        self.assertEqual(
+            self.client.get("/admin/backend/auditevent/?q=paczka").status_code, 200
+        )
+        self.assertEqual(
+            self.client.get(
+                f"/admin/backend/auditevent/{upload.pk}/delete/"
+            ).status_code,
+            403,
+        )
+        response = self.client.post(
+            "/admin/auth/user/add/",
+            {
+                "username": "NOWY@example.com",
+                "first_name": "Jan",
+                "last_name": "Kowalski",
+                "password1": "test-haslo-2026",
+                "password2": "test-haslo-2026",
+                "role": "owner",
+                "Restaurant_users-TOTAL_FORMS": "0",
+                "Restaurant_users-INITIAL_FORMS": "0",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(
+            User.objects.filter(
+                username="nowy@example.com", is_superuser=False
+            ).exists()
+        )
+
+    def test_import_splits_sales_and_purchases_by_nip(self):
+        from django.contrib.auth.models import User
+
+        self.client.force_login(User.objects.create_superuser("sales-admin"))
+        headings = "Data;Nr faktury;Nazwa;Wartość netto;Suma netto;NIP nabywcy;NIP sprzedawcy;Dostawca\n"
+        source = [
+            ("zakup.csv", "01.11.2026;Z1;Mleko;10;10;0000000000;1111111111;Hurtownia"),
+            (
+                "sprzedaz.csv",
+                "02.11.2026;S1;Burger;19;19;2222222222;0000000000;Restauracja",
+            ),
+            ("niejasna.csv", "03.11.2026;X1;Burger;19;19;3333333333;1111111111;Inna"),
+        ]
+        enqueue(self.place, [(name, (headings + row).encode()) for name, row in source])
+        while process_next():
+            pass
+        result = self.client.get("/api/report", {"place": self.place.pk}).json()["docs"]
+        self.assertEqual(
+            {
+                doc["info"]["number"]: (doc["status"], doc["info"]["direction"])
+                for doc in result
+            },
+            {
+                "Z1": ("ok", "purchase"),
+                "S1": ("ok", "sale"),
+                "X1": ("review", "unknown"),
+            },
+        )
+        self.assertFalse(
+            next(doc for doc in result if doc["info"]["number"] == "S1")["info"].get(
+                "buyerMismatch"
+            )
+        )
+
+    def test_import_daily_sales_report_and_prevent_double_import(self):
+        csv_source = (
+            "Data sprzedaży;Sprzedaż netto produktów spożywczych\n"
+            "01.11.2026;1000,25\n02.11.2026;0\n"
+        ).encode()
+        enqueue(self.place, [("pos.csv", csv_source)])
+        process_next()
+        pos = self.place.invoice_set.get(status="sales_report")
+        self.assertEqual(
+            pos.info["dailySales"],
+            [
+                {"date": "2026-11-01", "value": 100025},
+                {"date": "2026-11-02", "value": 0},
+            ],
+        )
+
+        book = Workbook()
+        book.active.append(["Data", "Sprzedaż spożywcza netto"])
+        book.active.append(["2026-11-01", 1000.25])
+        book.active.append(["2026-11-02", 0])
+        book.create_sheet("Podsumowanie").append(["Data", "Sprzedaż spożywcza netto"])
+        output = BytesIO()
+        book.save(output)
+        for _ in range(2):
+            enqueue(self.place, [("pos.xlsx", output.getvalue())])
+            process_next()
+        self.assertEqual(
+            self.place.invoice_set.filter(status="sales_report").count(), 2
+        )
+        self.assertEqual(self.place.invoice_set.filter(status="duplicate").count(), 1)
+
+    def test_system_admin_can_delete_restaurant_with_documents(self):
+        from datetime import date
+
+        from django.contrib.auth.models import User
+
+        from .models import AuditEvent
+
+        owner = User.objects.create_user(username="owner-test")
+        self.place.users.add(owner)
+        doc = self.place.invoice_set.create(name="faktura.pdf", source=b"source")
+        period = self.place.period_set.create(
+            start=date(2026, 11, 1), end=date(2026, 11, 30)
+        )
+        other = Restaurant.objects.create(name="Inna")
+        url = f"/admin/backend/restaurant/{self.place.pk}/delete/"
+        self.client.force_login(owner)
+        self.assertEqual(self.client.post(url, {"post": "yes"}).status_code, 302)
+        self.assertTrue(Restaurant.objects.filter(pk=self.place.pk).exists())
+
+        self.client.force_login(User.objects.create_superuser("system-test"))
+        self.assertContains(self.client.get("/admin/backend/restaurant/"), url)
+        self.assertEqual(self.client.get(url).status_code, 200)
+        self.assertTrue(Restaurant.objects.filter(pk=self.place.pk).exists())
+        self.assertEqual(self.client.post(url, {"post": "yes"}).status_code, 302)
+        self.assertFalse(Restaurant.objects.filter(pk=self.place.pk).exists())
+        self.assertFalse(Invoice.objects.filter(pk=doc.pk).exists())
+        self.assertFalse(self.place.period_set.filter(pk=period.pk).exists())
+        self.assertTrue(User.objects.filter(pk=owner.pk).exists())
+        self.assertTrue(Restaurant.objects.filter(pk=other.pk).exists())
+        self.assertTrue(
+            AuditEvent.objects.filter(
+                restaurant=self.place.name,
+                details__operacja="Usunięto restaurację",
+            ).exists()
+        )
+
+    def test_login_persists_for_thirty_days_and_logout_clears_session(self):
+        from django.contrib.auth.models import User
+
+        email = "persistent@example.com"
+        User.objects.create_user(email, password="test-haslo-2026")
+        response = self.client.post(
+            "/api/session",
+            {"action": "login", "email": email, "password": "test-haslo-2026"},
+        )
+        self.assertTrue(response.json()["logged"])
+        cookie = response.cookies["sessionid"]
+        self.assertTrue(cookie["httponly"])
+        self.assertGreaterEqual(int(cookie["max-age"]), 30 * 24 * 3600 - 1)
+        self.assertLessEqual(int(cookie["max-age"]), 30 * 24 * 3600)
+        self.assertTrue(self.client.get("/api/session").json()["logged"])
+        self.client.post("/api/session", {"action": "logout"})
+        self.assertFalse(self.client.get("/api/session").json()["logged"])

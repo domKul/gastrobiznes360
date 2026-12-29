@@ -1,0 +1,49 @@
+name: gastrobiznes360
+x-runtime: &runtime
+  image: gastrobiznes360-local
+  build: .
+  restart: unless-stopped
+  environment:
+    PGHOST: db
+    PGDATABASE: gastro
+    PGUSER: gastro
+    PGPASSWORD: ${POSTGRES_PASSWORD:?}
+    DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?}
+    GASTRO_HOSTS: ${GASTRO_HOSTS:-localhost,127.0.0.1}
+    GASTRO_HTTPS: ${GASTRO_HTTPS:-0}
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: gastro
+      POSTGRES_USER: gastro
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U gastro -d gastro"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  app:
+    <<: *runtime
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8765:8000"
+    command: sh -ec 'python manage.py migrate --noinput && python manage.py collectstatic --noinput && exec gunicorn --bind 0.0.0.0:8000 --workers 2 --timeout 120 backend.wsgi:application'
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/session',timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+  worker:
+    <<: *runtime
+    depends_on:
+      app:
+        condition: service_healthy
+    command: python manage.py worker
+volumes:
+  pgdata:

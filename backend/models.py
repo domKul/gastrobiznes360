@@ -1,0 +1,66 @@
+from django.db import models
+
+
+class Restaurant(models.Model):
+    name = models.CharField(max_length=100)
+    nip = models.CharField(max_length=10, blank=True)
+    users = models.ManyToManyField("auth.User", blank=True)
+
+    def __str__(self):
+        return self.name
+
+    rules = models.JSONField(default=dict)
+
+    class Meta:
+        verbose_name = "restauracja"
+        verbose_name_plural = "Restauracje"
+
+
+class Invoice(models.Model):
+    restaurant = models.ForeignKey(Restaurant, on_delete=models.CASCADE)
+    name = models.CharField(max_length=255)
+    source = models.BinaryField()
+    digest = models.CharField(max_length=64, db_index=True)
+    identity = models.CharField(max_length=64, default="", db_index=True)
+    status = models.CharField(max_length=20, default="queue", db_index=True)
+    reason = models.TextField(default="")
+    batch = models.CharField(max_length=32)
+    info = models.JSONField(default=dict)
+    updated = models.DateTimeField(auto_now=True)
+
+
+class Period(models.Model):
+    restaurant = models.ForeignKey(Restaurant, on_delete=models.CASCADE)
+    start = models.DateField()
+    end = models.DateField()
+    values = models.JSONField(default=dict)
+
+    class Meta:
+        unique_together = ("restaurant", "start", "end")
+
+
+class AuditEvent(models.Model):
+    class Action(models.TextChoices):
+        UPLOAD = "upload", "Przesłano pliki"
+        DELETE = "delete", "Usunięto dokumenty"
+        APPROVE = "approve", "Zatwierdzono fakturę"
+        EXCLUDE = "exclude", "Wykluczono dokument"
+        RESTORE = "restore", "Przywrócono dokument"
+        STOCK = "stock", "Przypisano inwenturę"
+        PERIOD = "period", "Zapisano dane okresu"
+        RESTAURANT = "restaurant", "Dodano restaurację"
+        LOGIN = "login", "Zalogowano"
+        LOGOUT = "logout", "Wylogowano"
+        PASSWORD = "password", "Zmieniono hasło"
+        ADMIN = "admin", "Zmiana w panelu administratora"
+
+    created = models.DateTimeField(auto_now_add=True, db_index=True)
+    actor = models.CharField(max_length=150)
+    restaurant = models.CharField(max_length=100, blank=True)
+    action = models.CharField(max_length=20, choices=Action.choices)
+    details = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ["-id"]
+        verbose_name = "zdarzenie"
+        verbose_name_plural = "Logi działań"

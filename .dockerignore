@@ -1,0 +1,16 @@
+**
+!requirements.txt
+!manage.py
+!backend/
+!backend/**
+!static/
+!static/**
+!frontend/
+!frontend/app/
+!frontend/app/**
+!frontend/package.json
+!frontend/pnpm-lock.yaml
+!frontend/next-env.d.ts
+!frontend/next.config.mjs
+!frontend/tsconfig.json
+**/__pycache__/

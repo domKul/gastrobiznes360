@@ -1,0 +1,207 @@
+.kitchen {
+  position: relative;
+  min-width: 0;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+}
+.skillet {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.kitchen .pan {
+  transform-origin: 410px 252px;
+  animation: sizzle 2.85s -1.32s infinite;
+}
+.kitchen .fire {
+  animation: burn 0.43s infinite ease-in-out alternate;
+}
+.kitchen .toss {
+  animation: flip 2.85s var(--wait) infinite both;
+}
+.kitchen .steam {
+  fill: none;
+  stroke: #e4ffeb;
+  opacity: 0;
+  stroke-width: 6;
+  stroke-linecap: round;
+  filter: blur(4px);
+  animation: vapor 3.8s linear infinite;
+}
+.kitchen .spice {
+  animation: season 2.6s linear infinite;
+}
+.kitchen .glint {
+  animation: twinkle 2.3s infinite;
+}
+.kitchen.paused svg * {
+  animation-play-state: paused;
+}
+.motion-toggle {
+  position: absolute;
+  bottom: 2%;
+  right: 0;
+  border: 1px solid #fff4bd64;
+  color: #fff4d8;
+  background: #07291b55;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  z-index: 2;
+}
+.motion-toggle:hover {
+  background: #ffffff33;
+}
+.motion-toggle svg {
+  width: 14px;
+  height: 14px;
+}
+@keyframes sizzle {
+  0%,
+  12%,
+  92%,
+  100% {
+    transform: translate(0, 0) rotate(0);
+  }
+  19% {
+    transform: translate(9px, 5px) rotate(-1deg);
+  }
+  30% {
+    transform: translate(-23px, -13px) rotate(6deg);
+  }
+  47% {
+    transform: translate(-5px, 0) rotate(1deg);
+  }
+  66% {
+    transform: translate(13px, -6px) rotate(2deg);
+  }
+  76% {
+    transform: translate(0, 5px) rotate(-2deg);
+  }
+  83% {
+    transform: translate(2px, -3px);
+  }
+}
+@keyframes flip {
+  0%,
+  21% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.5);
+  }
+  25% {
+    opacity: 1;
+    transform: translate(-8px, -16px) rotate(-20deg) scale(0.85);
+    animation-timing-function: cubic-bezier(0.27, 0.58, 0.54, 1);
+  }
+  48% {
+    opacity: 1;
+    transform: translate(var(--dx), var(--dy)) rotate(var(--turn)) scale(1.09);
+    animation-timing-function: cubic-bezier(0.49, 0, 0.7, 0.39);
+  }
+  72% {
+    opacity: 1;
+    transform: translate(12px, -3px) rotate(calc(var(--turn) * 1.8)) scale(0.9);
+  }
+  77%,
+  100% {
+    opacity: 0;
+    transform: translate(14px, 10px) scale(0.6);
+  }
+}
+@keyframes vapor {
+  0% {
+    opacity: 0;
+    transform: translate(0, 55px);
+  }
+  42% {
+    opacity: 0.23;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(30px, -54px);
+  }
+}
+.kitchen .lick {
+  animation: flare 2.85s -1.32s infinite;
+}
+@keyframes flare {
+  0%,
+  20%,
+  75%,
+  100% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  31% {
+    opacity: 0.98;
+    transform: scale(1.12) skewX(9deg);
+  }
+  40% {
+    opacity: 0.95;
+    transform: scale(0.83) skewX(-5deg);
+  }
+  53% {
+    transform: scale(1.06) skewX(4deg);
+    opacity: 0.85;
+  }
+}
+@keyframes burn {
+  from {
+    transform: scale(0.88, 0.7) skewX(9deg);
+  }
+  to {
+    transform: scale(1.26, 1.18) skewX(-5deg);
+  }
+}
+@keyframes season {
+  0% {
+    opacity: 0;
+    transform: translate(-6px, 56px);
+  }
+  37% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(52px, -118px) rotate(290deg);
+  }
+}
+@keyframes twinkle {
+  0%,
+  100% {
+    transform: scale(0.32) rotate(0);
+    opacity: 0.28;
+  }
+  55% {
+    transform: scale(1) rotate(42deg);
+    opacity: 1;
+  }
+}
+
+@media print {
+  .motion-toggle {
+    display: none;
+  }
+}
+
+.kitchen-ignition .stove-flames {
+  transform-origin: 224px 361px;
+  animation: ignition-rise var(--login-animation, 1400ms) cubic-bezier(.22, .7, .31, 1) both;
+}
+.kitchen-ignition .lick {
+  animation: ignition-lick var(--login-animation, 1400ms) ease-out both;
+}
+@keyframes ignition-rise {
+  0% { transform: scale(1); }
+  40%, 68% { transform: scale(1.27, 3.55); }
+  100% { transform: scale(1.09, 2.1); }
+}
+@keyframes ignition-lick {
+  0% { opacity: .15; transform: scale(.65); }
+  43%, 67% { opacity: 1; transform: scale(1.68, 3.12); }
+  100% { opacity: .65; transform: scale(1.2, 1.8); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kitchen-ignition .stove-flames, .kitchen-ignition .lick { animation: none; }
+}

@@ -1,0 +1,16 @@
+.local/
+.deps/
+.venv/
+.env
+__pycache__/
+*.sqlite3*
+node_modules/
+.next/
+out/
+.DS_Store
+.idea/
+.ruff_cache/
+.env.*
+!.env.example
+*.dump
+output/
