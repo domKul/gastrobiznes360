@@ -12,7 +12,7 @@ from .categories import classify, invoice_direction, rule_key
 from .models import Invoice, Restaurant
 from .parser import Invalid, NoInvoiceTable, parse_all
 from .inventory import inventory_preview
-from .photo_invoice import combine_readings, complete_reading, is_photo, scan_photo
+from .photo_invoice import is_photo
 from .sales import sales_report
 
 
@@ -27,6 +27,7 @@ def unpack(files):
                         f.is_dir()
                         or f.filename.startswith("__MACOSX/")
                         or Path(f.filename).name.startswith(".")
+                        or is_photo(f.filename)
                     ):
                         continue
                     size += f.file_size
@@ -37,6 +38,8 @@ def unpack(files):
                         )
                     yield Path(f.filename).name, z.read(f)
         else:
+            if is_photo(name):
+                raise Invalid("Dodaj fakturę jako PDF KSeF, XML KSeF, XLSX lub CSV.")
             count += 1
             size += len(data)
             if size > 100_000_000 or len(data) > 15_000_000 or count > 250:
@@ -90,18 +93,14 @@ def process_next():
     try:
         raw = bytes(job.source)
         if is_photo(job.name):
-            info = scan_photo(job.name, raw)
-            if job.info.get("photoDraft"):
-                info = combine_readings(info, job.info)
-            job.info = info
+            job.info = {
+                **job.info,
+                "photo": True,
+                "photoDraft": True,
+                "lines": job.info.get("lines", []),
+            }
             job.status = "review"
-            job.reason = (
-                "Sprawdź odczytane dane i zatwierdź fakturę."
-                if complete_reading(info)
-                else "Odczyt jest częściowy. Porównaj zaznaczone pola ze zdjęciem."
-                if info["lines"] or info["date"] or info["number"]
-                else "Nie udało się odczytać danych. Ponów odczyt lub zrób wyraźniejsze zdjęcie."
-            )
+            job.reason = "Sprawdź dane wcześniej dodanej faktury."
             job.save(update_fields=["info", "status", "reason", "updated"])
             return True
         daily_sales = sales_report(job.name, raw)

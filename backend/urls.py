@@ -319,17 +319,6 @@ def api(req, action):
                 )
             delete_documents(req.user, place, locked, selection)
         return JsonResponse({"ok": True})
-    if action == "retry-photo":
-        with transaction.atomic():
-            doc = get_object_or_404(
-                q.select_for_update(), pk=p.get("id"), status="review"
-            )
-            if not doc.info.get("photoDraft"):
-                return error("Ten dokument nie oczekuje na odczyt zdjęcia.")
-            doc.status = "queue"
-            doc.reason = "Ponowny odczyt zdjęcia faktury."
-            doc.save(update_fields=["status", "reason", "updated"])
-        return JsonResponse({"ok": True})
     if action == "photo-invoice":
         direction = p.get("direction")
         if direction not in ("purchase", "sale"):

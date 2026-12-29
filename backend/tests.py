@@ -1,6 +1,5 @@
 import json
 from io import BytesIO
-from unittest.mock import patch
 from zipfile import ZipFile
 
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -12,134 +11,86 @@ from .categories import classify
 from .jobs import enqueue, process_next
 from .models import Invoice, Recipe, Restaurant
 from .parser import parse
-from .photo_invoice import read_photo_text
-from .photo_layout import Word, read_photo_layout
 
 
 class ImportTests(TestCase):
     def setUp(self):
         self.place = Restaurant.objects.create(name="Test", nip="0000000000")
 
-    def test_mobile_invoice_photo_review_and_settlement(self):
+    def test_new_invoice_photos_are_not_imported(self):
         from django.contrib.auth.models import User
 
-        text = """Faktura VAT nr FV/12/2026
-Data wystawienia: 29.12.2026
-Sprzedawca: Hurtownia
-NIP: 1234567890
-Nabywca: Restauracja
-NIP: 0000000000
-Lp. Nazwa towaru  Ilość  J.m.  Cena netto  Wartość netto  VAT  Wartość brutto
-1 Mleko UHT  2 szt.  5,00  10,00  5%  10,50
-2 Mleczko CIF  1 szt.  9,00  9,00  23%  11,07
-Razem netto: 19,00
-"""
-        draft = read_photo_text(text)
-        self.assertEqual(draft["number"], "FV/12/2026")
-        self.assertEqual(draft["seller"], "Hurtownia")
-        self.assertEqual(draft["date"], "2026-12-29")
-        self.assertEqual(draft["expected"], 1900)
-        self.assertEqual([row["value"] for row in draft["lines"]], [1000, 900])
-        image = BytesIO()
-        Image.new("RGB", (20, 20), "white").save(image, "JPEG")
-        self.client.force_login(User.objects.create_superuser("photo-admin"))
+        self.client.force_login(User.objects.create_superuser("upload-admin"))
         upload = self.client.post(
             "/api/upload",
             {
                 "place": self.place.pk,
-                "files": SimpleUploadedFile(
-                    "faktura.jpg", image.getvalue(), "image/jpeg"
-                ),
+                "files": SimpleUploadedFile("faktura.jpg", b"photo", "image/jpeg"),
             },
         )
-        self.assertEqual(upload.status_code, 200)
-        with patch("backend.jobs.scan_photo", return_value=draft):
-            self.assertTrue(process_next())
-        job = self.place.invoice_set.get()
+        self.assertEqual(upload.status_code, 400)
+        self.assertFalse(self.place.invoice_set.exists())
+
+        archive = BytesIO()
+        with ZipFile(archive, "w") as package:
+            package.writestr("faktura.HEIC", b"photo")
+            package.writestr("faktura.xml", b"invoice")
+        enqueue(self.place, [("faktury.zip", archive.getvalue())])
+        self.assertEqual(self.place.invoice_set.get().name, "faktura.xml")
+
+    def test_existing_invoice_photo_is_still_available_for_review(self):
+        from django.contrib.auth.models import User
+
+        self.client.force_login(User.objects.create_superuser("photo-admin"))
+        image = BytesIO()
+        Image.new("RGB", (20, 20), "white").save(image, "JPEG")
+        job = Invoice.objects.create(
+            restaurant=self.place,
+            name="starsza-faktura.jpg",
+            status="queue",
+            source=image.getvalue(),
+            digest="old-photo",
+            batch="old-photo",
+            info={
+                "number": "FV/12/2026",
+                "lines": [
+                    {"name": "Mleko UHT", "qty": "2", "unit": "szt.", "value": 1000}
+                ],
+            },
+        )
+        self.assertTrue(process_next())
+        job.refresh_from_db()
         self.assertEqual(job.status, "review")
         self.assertTrue(job.info["photoDraft"])
+        self.assertEqual(job.info["number"], "FV/12/2026")
+        self.assertEqual(job.info["lines"][0]["value"], 1000)
         preview = self.client.get(
             "/api/photo-preview", {"place": self.place.pk, "id": job.pk}
         )
         self.assertEqual(preview["Content-Type"], "image/jpeg")
         self.assertEqual(preview["Cache-Control"], "private, no-store")
         self.assertTrue(b"".join(preview.streaming_content).startswith(b"\xff\xd8"))
-        retry = self.client.post(
-            "/api/retry-photo", {"place": self.place.pk, "id": job.pk}
+        self.assertEqual(
+            self.client.post(
+                "/api/retry-photo", {"place": self.place.pk, "id": job.pk}
+            ).status_code,
+            404,
         )
-        self.assertEqual(retry.status_code, 200)
-        job.refresh_from_db()
-        self.assertEqual(job.status, "queue")
-        with patch("backend.jobs.scan_photo", return_value=read_photo_text("")):
-            self.assertTrue(process_next())
-        job.refresh_from_db()
-        self.assertEqual(job.info["lines"], draft["lines"])
         form = {
             "id": job.pk,
             "place": self.place.pk,
             "direction": "purchase",
-            "number": draft["number"],
-            "date": draft["date"],
-            "seller": draft["seller"],
-            "vendor": draft["vendor"],
-            "buyer": draft["buyer"],
-            "expected": "19,00",
+            "number": job.info["number"],
+            "date": "2026-12-29",
+            "seller": "Hurtownia",
+            "expected": "10,00",
             "lines": json.dumps(
-                [{**row, "value": str(row["value"] / 100)} for row in draft["lines"]]
+                [{"name": "Mleko UHT", "qty": "2", "unit": "szt.", "value": "10,00"}]
             ),
         }
         verified = self.client.post("/api/photo-invoice", form)
         self.assertEqual(verified.status_code, 200, verified.content)
         self.assertEqual(verified.json()["status"], "ok")
-        job.refresh_from_db()
-        self.assertEqual(job.info["total"], 1900)
-        self.assertEqual(
-            [row["category"] for row in job.info["lines"]], ["Żywność", "Chemia"]
-        )
-
-    def test_photo_layout_reads_wrapped_columns_and_checks_net_total(self):
-        boxes = [
-            (0.72, 0.11, "Numer faktury"),
-            (0.72, 0.14, "FV/7/2026"),
-            (0.10, 0.20, "Sprzedawca"),
-            (0.49, 0.20, "Nabywca"),
-            (0.10, 0.23, "NIP: 1234567890"),
-            (0.49, 0.23, "NIP: 0000000000"),
-            (0.10, 0.25, "Nazwa: Hurtownia"),
-            (0.49, 0.25, "Nazwa: Bistro"),
-            (0.10, 0.34, "Data wystawienia, zgodnie z dokumentem: 29.12.2026"),
-            (0.15, 0.55, "Nazwa towaru lub usługi"),
-            (0.63, 0.55, "Miara"),
-            (0.66, 0.55, "Stawka podatku"),
-            (0.72, 0.57, "netto"),
-            (0.80, 0.57, "brutto"),
-            (0.15, 0.59, "Mleko UHT"),
-            (0.58, 0.59, "2"),
-            (0.63, 0.59, "szt."),
-            (0.66, 0.59, "5%"),
-            (0.82, 0.59, "10,50"),
-            (0.15, 0.64, "Mleczko CIF"),
-            (0.58, 0.64, "1"),
-            (0.63, 0.64, "szt."),
-            (0.66, 0.64, "23%"),
-            (0.82, 0.64, "11,07"),
-            (0.32, 0.72, "Kwota netto"),
-            (0.50, 0.72, "Kwota VAT"),
-            (0.68, 0.72, "Kwota brutto"),
-            (0.40, 0.74, "19,00"),
-            (0.58, 0.74, "2,57"),
-            (0.76, 0.74, "21,57"),
-        ]
-        result = read_photo_layout([Word(x, y, 0.01, text) for x, y, text in boxes])
-        self.assertEqual(
-            (result["number"], result["date"], result["seller"]),
-            ("FV/7/2026", "2026-12-29", "Hurtownia"),
-        )
-        self.assertEqual(result["expected"], 1900)
-        self.assertEqual(
-            [(row["name"], row["qty"], row["value"]) for row in result["lines"]],
-            [("Mleko UHT", "2", 1000), ("Mleczko CIF", "1", 900)],
-        )
 
     def test_batch_and_retry(self):
         data = BytesIO()
