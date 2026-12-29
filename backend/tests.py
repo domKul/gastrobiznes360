@@ -1,12 +1,15 @@
+import json
 from io import BytesIO
 from zipfile import ZipFile
 
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from openpyxl import Workbook
+from PIL import Image
 
 from .categories import classify
 from .jobs import enqueue, process_next
-from .models import Invoice, Restaurant
+from .models import Invoice, Recipe, Restaurant
 from .parser import parse
 
 
@@ -446,3 +449,87 @@ class ImportTests(TestCase):
         self.assertTrue(self.client.get("/api/session").json()["logged"])
         self.client.post("/api/session", {"action": "logout"})
         self.assertFalse(self.client.get("/api/session").json()["logged"])
+
+
+class RecipeTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth.models import User
+
+        self.author = User.objects.create_user("autor")
+        self.colleague = User.objects.create_user("pracownik")
+        self.outsider = User.objects.create_user("obcy")
+        self.place = Restaurant.objects.create(name="Bistro")
+        self.place.users.add(self.author, self.colleague)
+        self.client.force_login(self.author)
+
+    def form(self, name, kind, restaurant=None, ingredients=None):
+        return {
+            "name": name,
+            "kind": kind,
+            "restaurant": restaurant or "",
+            "yield": "500" if kind == "sauce" else "2",
+            "instructions": "Wymieszaj składniki.",
+            "ingredients": json.dumps(
+                ingredients or [{"name": "Jogurt", "quantity": "200,5", "unit": "g"}]
+            ),
+        }
+
+    def test_two_dishes_reuse_one_sauce_in_separate_quantities(self):
+        sauce = self.client.post(
+            "/api/recipes", self.form("Sos czosnkowy", "sauce", self.place.pk)
+        )
+        self.assertEqual(sauce.status_code, 201)
+        sauce_id = sauce.json()["recipe"]["id"]
+
+        for name, quantity in [("Burger", "35"), ("Wrap", "50")]:
+            ingredients = [{"component": sauce_id, "quantity": quantity}]
+            dish = self.client.post(
+                "/api/recipes", self.form(name, "dish", self.place.pk, ingredients)
+            )
+            self.assertEqual(dish.status_code, 201, dish.content)
+            row = dish.json()["recipe"]["ingredients"][0]
+            self.assertEqual(
+                (row["componentName"], row["unit"]), ("Sos czosnkowy", "g")
+            )
+            self.assertEqual(row["quantity"], quantity + ".000")
+
+        mismatch = self.client.post(
+            "/api/recipes", self.form("Prywatne danie", "dish", ingredients=ingredients)
+        )
+        self.assertEqual(mismatch.status_code, 400)
+        delete = self.client.post(f"/api/recipes/{sauce_id}", {"action": "delete"})
+        self.assertEqual(delete.status_code, 400)
+
+        listed = self.client.get("/api/recipes")
+        self.assertEqual(len(listed.json()["recipes"]), 3)
+        self.place.delete()
+        self.assertFalse(Recipe.objects.exists())
+
+    def test_private_recipe_and_photo_access(self):
+        image = BytesIO()
+        Image.new("RGB", (20, 20)).save(image, "PNG")
+        data = self.form("Danie Bistro", "dish", self.place.pk)
+        data["photo"] = SimpleUploadedFile("danie.png", image.getvalue(), "image/png")
+        response = self.client.post("/api/recipes", data)
+        self.assertEqual(response.status_code, 201, response.content)
+        recipe = response.json()["recipe"]
+        self.assertTrue(recipe["photo"])
+        path = f"/api/recipes/{recipe['id']}"
+
+        private = self.client.post("/api/recipes", self.form("Moje danie", "dish"))
+        self.assertEqual(private.status_code, 201)
+        self.client.force_login(self.colleague)
+        self.assertEqual(
+            [row["id"] for row in self.client.get("/api/recipes").json()["recipes"]],
+            [recipe["id"]],
+        )
+        photo = self.client.get(path + "/photo")
+        self.assertEqual(photo["Content-Type"], "image/jpeg")
+        self.assertGreater(len(b"".join(photo.streaming_content)), 0)
+        self.assertEqual(self.client.post(path, {"action": "delete"}).status_code, 403)
+
+        self.client.force_login(self.outsider)
+        self.assertEqual(self.client.get("/api/recipes").json()["recipes"], [])
+        self.assertEqual(self.client.get(path + "/photo").status_code, 404)
+        self.client.logout()
+        self.assertEqual(self.client.get(path + "/photo").status_code, 401)

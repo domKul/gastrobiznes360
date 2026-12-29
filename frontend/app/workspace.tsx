@@ -24,7 +24,7 @@ import { money, showDate, issue, pending } from "./data";
 import { Kitchen } from "./kitchen";
 import "./workspace.css";
 
-export type Screen = "start" | "home" | "docs" | "review";
+export type Screen = "start" | "home" | "docs" | "review" | "recipes";
 export type Destination = Screen | "upload";
 
 export function Mark() {
@@ -41,6 +41,7 @@ export function Mark() {
 type WorkspaceProps = {
   places: Place[];
   current?: Place;
+  globalRecipes: boolean;
   screen: Screen;
   issues: number;
   sending: boolean;
@@ -173,6 +174,15 @@ function Branch({
                 </div>
               </div>
             </div>
+            <button
+              type="button"
+              disabled={sending && !active}
+              onClick={() => select(place.id, "recipes")}
+              aria-current={active && screen === "recipes" ? "page" : undefined}
+            >
+              <ChefHat />
+              Receptury
+            </button>
           </div>
         </div>
       </div>
@@ -183,6 +193,7 @@ function Branch({
 export function Workspace({
   places,
   current,
+  globalRecipes,
   screen,
   issues,
   sending,
@@ -235,6 +246,15 @@ export function Workspace({
         <House />
         Strona główna
       </button>
+      <button
+        className="start-link library-link"
+        type="button"
+        aria-current={globalRecipes ? "page" : undefined}
+        onClick={() => navigate(0, "recipes")}
+      >
+        <ChefHat />
+        Receptury
+      </button>
       <div className="panel-heading">
         Restauracje <span>{places.length}</span>
       </div>
@@ -245,7 +265,7 @@ export function Workspace({
             place={p}
             active={current?.id === p.id}
             issues={issues}
-            screen={screen}
+            screen={globalRecipes ? "start" : screen}
             sending={sending}
             select={navigate}
           />
@@ -310,10 +330,10 @@ export function Workspace({
             <House />
             Start
           </button>
-          {current && (
+          {(globalRecipes || current) && (
             <>
               <ChevronRight />
-              <strong>{current.name}</strong>
+              <strong>{globalRecipes ? "Receptury" : current?.name}</strong>
             </>
           )}
           <button
