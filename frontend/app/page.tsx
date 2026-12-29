@@ -2,7 +2,6 @@
 import { useEffect, useRef, useState, FormEvent, ReactNode } from "react";
 import {
   CalendarDays,
-  Camera,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -146,8 +145,6 @@ export default function App() {
   const [confirmAll, setConfirmAll] = useState(false);
   const [printMode, setPrintMode] = useState<PrintMode>();
   const input = useRef<HTMLInputElement>(null),
-    invoiceCamera = useRef<HTMLInputElement>(null),
-    invoiceCameraPlace = useRef<number>(0),
     seq = useRef(0),
     printing = useRef(false),
     manual = useRef(false),
@@ -430,26 +427,20 @@ export default function App() {
     };
     notify(messages[String(f.get("mode"))] || messages[action]);
   }
-  function openInvoiceCamera(restaurant: number) {
-    if (sending || !places.some(({ id }) => id === restaurant)) return;
-    invoiceCameraPlace.current = restaurant;
-    invoiceCamera.current?.click();
-  }
-  function upload(files: FileList | null, restaurant = place) {
-    if (!files?.length || sending || !restaurant) return;
+  function upload(files: FileList | null) {
+    if (!files?.length || sending || !place) return;
     const f = new FormData();
-    f.set("place", String(restaurant));
+    f.set("place", String(place));
     Array.from(files).forEach((file) => f.append("files", file));
     send(true);
     open("");
-    if (restaurant === place) go("home");
-    else choose(restaurant, "home");
+    go("home");
     run(async () => {
       const result = await api("upload", f);
       showImportDetails(false);
       track(result.batch);
       notify("Przesłano pliki · " + files.length + ".");
-      await refresh(restaurant);
+      await refresh(place);
     }).finally(() => send(false));
   }
   const error = msg && (
@@ -664,32 +655,17 @@ export default function App() {
         ? "Faktury"
         : "Do sprawdzenia";
   const selectFile = (
-    <>
-      <input
-        type="file"
-        ref={input}
-        hidden
-        multiple
-        accept=".pdf,.xml,.xlsx,.csv,.zip,.jpg,.jpeg,.png,.webp,.heic,.heif"
-        onChange={(e) => {
-          upload(e.target.files);
-          e.target.value = "";
-        }}
-      />
-      <input
-        type="file"
-        ref={invoiceCamera}
-        aria-label="Aparat do zdjęć faktur"
-        hidden
-        accept="image/*"
-        capture="environment"
-        onChange={(e) => {
-          upload(e.target.files, invoiceCameraPlace.current);
-          invoiceCameraPlace.current = 0;
-          e.target.value = "";
-        }}
-      />
-    </>
+    <input
+      type="file"
+      ref={input}
+      hidden
+      multiple
+      accept=".pdf,.xml,.xlsx,.csv,.zip"
+      onChange={(e) => {
+        upload(e.target.files);
+        e.target.value = "";
+      }}
+    />
   );
   return (
     <div
@@ -740,23 +716,7 @@ export default function App() {
             </div>
           )}
           {screen === "start" ? (
-            <>
-              {places.length > 0 && (
-                <button
-                  type="button"
-                  className="primary invoice-camera home-invoice-camera"
-                  disabled={sending}
-                  onClick={() =>
-                    places.length === 1
-                      ? openInvoiceCamera(places[0].id)
-                      : open("camera-place")
-                  }
-                >
-                  <Camera size={20} /> Zrób zdjęcie faktury
-                </button>
-              )}
-              <StartPage />
-            </>
+            <StartPage />
           ) : screen === "ksef" ? (
             <KsefPanel
               key={place}
@@ -1729,34 +1689,6 @@ export default function App() {
           </button>
         </Modal>
       )}
-      {modal === "camera-place" && (
-        <Modal title="Wybierz restaurację" close={close}>
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              const restaurant = new FormData(event.currentTarget).get(
-                "restaurant",
-              );
-              openInvoiceCamera(Number(restaurant));
-            }}
-          >
-            <label>
-              Restauracja
-              <select name="restaurant" defaultValue={place} required>
-                <option value="">Wybierz restaurację</option>
-                {places.map(({ id, name }) => (
-                  <option key={id} value={id}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button type="submit" className="primary" disabled={sending}>
-              <Camera size={19} /> Otwórz aparat
-            </button>
-          </form>
-        </Modal>
-      )}
       {modal === "upload" && (
         <Modal title="Dodaj faktury" close={close}>
           <p>{current?.name} · do 250 dokumentów naraz</p>
@@ -1772,16 +1704,8 @@ export default function App() {
           >
             <Upload size={30} />
             Wybierz lub upuść pliki
-            <small>PDF i XML KSeF, XLSX, CSV, ZIP i zdjęcia faktur</small>
+            <small>PDF i XML KSeF, XLSX, CSV i ZIP</small>
           </button>
-          <button
-            type="button"
-            className="outline invoice-camera"
-            onClick={() => openInvoiceCamera(place)}
-          >
-            <Camera size={19} /> Zrób zdjęcie faktury
-          </button>
-          <p>Po odczycie zdjęcia sprawdź pozycje i kwoty w „Do sprawdzenia”.</p>
           <p>
             Do 15 MB na plik i 100 MB łącznie. Skoroszyt może zawierać wiele
             arkuszy. W każdym umieść pozycje jednej faktury z kolumnami „Data”,
@@ -2083,41 +2007,21 @@ export default function App() {
             </p>
           )}
           {doc.status === "review" && doc.info.photoDraft && (
-            <>
-              <button
-                type="button"
-                className="outline"
-                disabled={busy}
-                onClick={() => {
-                  const f = new FormData();
-                  f.set("place", String(place));
-                  f.set("id", String(doc.id));
-                  lock(true);
-                  run(async () => {
-                    await api("retry-photo", f);
-                    await refresh(place);
-                    notify("Ponawiam odczyt zdjęcia.");
-                  }).finally(() => lock(false));
-                }}
-              >
-                <RotateCcw size={17} /> Odczytaj ponownie
-              </button>
-              <PhotoInvoiceForm
-                key={doc.id}
-                invoice={doc}
-                place={place}
-                busy={busy}
-                error={error}
-                onSubmit={submit(async (f) => {
-                  const result = await api("photo-invoice", f);
-                  await refresh(place);
-                  if (result.status === "ok") {
-                    close();
-                    notify("Rozliczono fakturę ze zdjęcia.");
-                  }
-                })}
-              />
-            </>
+            <PhotoInvoiceForm
+              key={doc.id}
+              invoice={doc}
+              place={place}
+              busy={busy}
+              error={error}
+              onSubmit={submit(async (f) => {
+                const result = await api("photo-invoice", f);
+                await refresh(place);
+                if (result.status === "ok") {
+                  close();
+                  notify("Rozliczono fakturę ze zdjęcia.");
+                }
+              })}
+            />
           )}
           {!pending(doc) &&
             doc.status !== "duplicate" &&
