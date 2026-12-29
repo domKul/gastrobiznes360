@@ -46,6 +46,7 @@ import {
 import { Charts, StockChart } from "./charts";
 import { InvoiceLines } from "./invoice-lines";
 import { FoodCosts } from "./food-costs";
+import { KsefPanel } from "./ksef";
 import { PhotoInvoiceForm } from "./photo-invoice";
 import { Recipes } from "./recipes";
 import { PurchaseProductList } from "./purchase-product-list";
@@ -388,7 +389,7 @@ export default function App() {
     return () => clearInterval(timer);
   }, [place, !!running, loading]);
   useEffect(() => {
-    if (!batch || modal || screen === "recipes") return;
+    if (!batch || modal || screen === "recipes" || screen === "ksef") return;
     const next = data.docs.find(
       (d) =>
         d.batch === batch &&
@@ -654,7 +655,8 @@ export default function App() {
       d.info.direction !== "unknown",
   ).length;
   const partial = r.visible.filter(issue).length;
-  const documentScreen = screen !== "start" && screen !== "recipes";
+  const documentScreen =
+    screen !== "start" && screen !== "recipes" && screen !== "ksef";
   const title =
     screen === "home"
       ? "Food cost"
@@ -696,12 +698,14 @@ export default function App() {
       }
       onDragOver={(e) => {
         e.preventDefault();
-        if (!modal && place && screen !== "recipes") dragging(true);
+        if (!modal && place && screen !== "recipes" && screen !== "ksef")
+          dragging(true);
       }}
       onDrop={(e) => {
         e.preventDefault();
         dragging(false);
-        if (!modal && screen !== "recipes") upload(e.dataTransfer.files);
+        if (!modal && screen !== "recipes" && screen !== "ksef")
+          upload(e.dataTransfer.files);
       }}
     >
       <Workspace
@@ -753,6 +757,13 @@ export default function App() {
               )}
               <StartPage />
             </>
+          ) : screen === "ksef" ? (
+            <KsefPanel
+              key={place}
+              place={current}
+              back={() => go("docs")}
+              notify={notify}
+            />
           ) : screen === "recipes" ? (
             <Recipes
               key={recipePlace ?? "library"}
@@ -1241,6 +1252,15 @@ export default function App() {
                     </button>
                   ) : (
                     <div className="actions">
+                      {screen === "docs" && (
+                        <button
+                          className="outline"
+                          type="button"
+                          onClick={() => go("ksef")}
+                        >
+                          KSeF
+                        </button>
+                      )}
                       <label className="search">
                         <Search />
                         <input

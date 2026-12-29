@@ -10,6 +10,7 @@ import {
   CookingPot,
   FileUp,
   House,
+  Link2,
   LogOut,
   PanelLeft,
   PanelRight,
@@ -24,7 +25,7 @@ import { money, showDate, issue, pending } from "./data";
 import { Kitchen } from "./kitchen";
 import "./workspace.css";
 
-export type Screen = "start" | "home" | "docs" | "review" | "recipes";
+export type Screen = "start" | "home" | "docs" | "review" | "recipes" | "ksef";
 export type Destination = Screen | "upload";
 
 export function Mark() {
@@ -89,6 +90,7 @@ function Branch({
   }, [active]);
   const options = [
     ["docs", "Faktury", ReceiptText],
+    ["ksef", "KSeF", Link2],
     ["review", "Do sprawdzenia", CircleAlert],
     ["upload", "Dodaj faktury", FileUp],
   ] as const;
@@ -158,6 +160,9 @@ function Branch({
                   {options.map(([dest, label, Icon]) => (
                     <button
                       key={dest}
+                      className={
+                        dest === "ksef" ? "invoice-suboption" : undefined
+                      }
                       disabled={sending && (!active || dest === "upload")}
                       onClick={() => select(place.id, dest)}
                       aria-current={

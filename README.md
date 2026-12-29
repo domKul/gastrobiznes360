@@ -27,4 +27,10 @@ Na VPS ustaw w .env `GASTRO_HOSTS=twoja.domena,127.0.0.1` i `GASTRO_HTTPS=1`. Sk
 - Dodaj inwenturę XLSX przez ten sam formularz co faktury. Po odczycie wybierz spis początkowy, śródokresowy lub końcowy dla bieżącego okresu. Suma żywności ze spisu początkowego i końcowego zasila food cost, a spisy śródokresowe są widoczne w danych okresu. Pozycje bez dostępnej wyceny są pomijane z ostrzeżeniem. Zbiorcze zakładki „total”, „razem” i „podsumowanie” są pomijane, gdy skoroszyt ma inne arkusze.
 - Raport uwzględnia wybrany okres i restaurację. Przycisk PDF otwiera widok wydruku. W oknie drukowania wybierz zapis do PDF.
 
+## Opcjonalna synchronizacja KSeF
+
+W **Faktury → KSeF** zapisz token z uprawnieniem przeglądania faktur i datę początkową. Wybierz **Pobierz teraz** lub włącz automatyczne pobieranie. Przy wspólnym NIP-ie można wskazać IDWew każdego lokalu. Faktury bez jednoznacznego przypisania są dostępne do wyboru lokalu w zakładce KSeF.
+
+Synchronizację wykonuje usługa `ksef` w Docker Compose. Środowiskiem domyślnym jest produkcja. Do prób z fikcyjnymi fakturami można uruchomić osobną instancję z własną bazą i `GASTRO_KSEF_ENV=test`. Zaszyfrowane tokeny są powiązane z kluczem `DJANGO_SECRET_KEY` danej instancji, więc zachowaj go przy przenoszeniu bazy.
+
 Testy można uruchomić przez `docker compose exec -T app python manage.py test backend`.

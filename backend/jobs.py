@@ -174,6 +174,8 @@ def process_next():
                     batch=job.batch,
                 )
             )
+            if job.info.get("fromKsef"):
+                info.update(ksef=job.info["ksef"], fromKsef=True)
             post_document(row, info)
     return True
 
@@ -197,7 +199,10 @@ def post_document(job, info, *, confirmed_direction=None):
         problems.append(
             "Nie ustalono rodzaju faktury po NIP-ie. Wybierz zakup lub sprzedaż."
         )
-    elif Restaurant.objects.filter(nip=r.nip).exclude(pk=r.pk).exists():
+    elif (
+        not info.get("fromKsef")
+        and Restaurant.objects.filter(nip=r.nip).exclude(pk=r.pk).exists()
+    ):
         info["sharedNip"] = True
         problems.append("Kilka restauracji ma ten NIP. Potwierdź wybór.")
     for line in info["lines"]:

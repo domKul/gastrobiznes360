@@ -1,0 +1,53 @@
+.ksef-panel {
+  display: grid;
+  gap: 1rem;
+  padding-block: 1rem 2rem;
+}
+
+.ksef-back {
+  justify-self: start;
+  padding-inline: 0;
+}
+
+.ksef-panel h1,
+.ksef-panel h2 {
+  margin: 0;
+}
+
+.ksef-panel .row,
+.ksef-panel .actions {
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.ksef-connection fieldset {
+  display: grid;
+  gap: 0.8rem;
+  min-width: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.ksef-connection .warning {
+  margin-top: 0.8rem;
+}
+
+.ksef-assignment {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 14rem) auto;
+  align-items: center;
+  gap: 0.65rem;
+  padding-block: 0.65rem;
+  border-bottom: 1px solid var(--line);
+}
+
+@media (max-width: 620px) {
+  .ksef-assignment {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .ksef-assignment > div {
+    grid-column: 1 / -1;
+  }
+}

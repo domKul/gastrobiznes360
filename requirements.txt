@@ -6,3 +6,4 @@ psycopg[binary]>=3.2,<4
 Pillow>=11,<14
 pillow-heif>=1,<2
 rapidocr-onnxruntime>=1.4,<2
+cryptography>=45,<52
