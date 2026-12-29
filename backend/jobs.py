@@ -12,6 +12,7 @@ from .categories import classify, invoice_direction, rule_key
 from .models import Invoice, Restaurant
 from .parser import Invalid, NoInvoiceTable, parse_all
 from .inventory import inventory_preview
+from .photo_invoice import is_photo, scan_photo
 from .sales import sales_report
 
 
@@ -88,6 +89,17 @@ def process_next():
         job.save()
     try:
         raw = bytes(job.source)
+        if is_photo(job.name):
+            info = scan_photo(job.name, raw)
+            job.info = info
+            job.status = "review"
+            job.reason = (
+                "Sprawdź odczyt zdjęcia przed rozliczeniem."
+                if info["lines"]
+                else "Uzupełnij dane z faktury na zdjęciu."
+            )
+            job.save(update_fields=["info", "status", "reason", "updated"])
+            return True
         daily_sales = sales_report(job.name, raw)
         if daily_sales is not None:
             with transaction.atomic():
@@ -162,12 +174,20 @@ def process_next():
     return True
 
 
-def post_document(job, info):
+def post_document(job, info, *, confirmed_direction=None):
     r = Restaurant.objects.get(pk=job.restaurant_id)
     problems = []
     if info.get("warning"):
         problems.append(info["warning"])
     direction = invoice_direction(info, r.nip)
+    if direction == "unknown" and confirmed_direction:
+        direction = confirmed_direction
+        if r.nip and info.get("buyer") and direction == "purchase":
+            info["buyerMismatch"] = info["buyer"] != r.nip
+            if info["buyerMismatch"]:
+                problems.append(
+                    "NIP nabywcy różni się od NIP-u restauracji. Potwierdź przypisanie."
+                )
     info["direction"] = direction
     if direction == "unknown":
         problems.append(
@@ -186,6 +206,7 @@ def post_document(job, info):
     job.identity = info.pop("identity")
     other = (
         Invoice.objects.filter(restaurant=r, identity=job.identity)
+        .exclude(pk=job.pk)
         .exclude(status__in=["ignored", "duplicate"])
         .first()
     )

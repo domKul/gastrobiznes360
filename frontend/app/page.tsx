@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, FormEvent, ReactNode } from "react";
 import {
   CalendarDays,
+  Camera,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -45,6 +46,7 @@ import {
 import { Charts, StockChart } from "./charts";
 import { InvoiceLines } from "./invoice-lines";
 import { FoodCosts } from "./food-costs";
+import { PhotoInvoiceForm } from "./photo-invoice";
 import { Recipes } from "./recipes";
 import { PurchaseProductList } from "./purchase-product-list";
 import { PrintReport, type PrintMode } from "./print-report";
@@ -143,6 +145,7 @@ export default function App() {
   const [confirmAll, setConfirmAll] = useState(false);
   const [printMode, setPrintMode] = useState<PrintMode>();
   const input = useRef<HTMLInputElement>(null),
+    invoiceCamera = useRef<HTMLInputElement>(null),
     seq = useRef(0),
     printing = useRef(false),
     manual = useRef(false),
@@ -652,17 +655,31 @@ export default function App() {
         ? "Faktury"
         : "Do sprawdzenia";
   const selectFile = (
-    <input
-      type="file"
-      ref={input}
-      hidden
-      multiple
-      accept=".pdf,.xml,.xlsx,.csv,.zip"
-      onChange={(e) => {
-        upload(e.target.files);
-        e.target.value = "";
-      }}
-    />
+    <>
+      <input
+        type="file"
+        ref={input}
+        hidden
+        multiple
+        accept=".pdf,.xml,.xlsx,.csv,.zip,.jpg,.jpeg,.png,.webp,.heic,.heif"
+        onChange={(e) => {
+          upload(e.target.files);
+          e.target.value = "";
+        }}
+      />
+      <input
+        type="file"
+        ref={invoiceCamera}
+        aria-label="Aparat do zdjęć faktur"
+        hidden
+        accept="image/*"
+        capture="environment"
+        onChange={(e) => {
+          upload(e.target.files);
+          e.target.value = "";
+        }}
+      />
+    </>
   );
   return (
     <div
@@ -1683,8 +1700,16 @@ export default function App() {
           >
             <Upload size={30} />
             Wybierz lub upuść pliki
-            <small>Tekstowe PDF KSeF, XML KSeF, XLSX, CSV i ZIP</small>
+            <small>PDF i XML KSeF, XLSX, CSV, ZIP i zdjęcia faktur</small>
           </button>
+          <button
+            type="button"
+            className="outline invoice-camera"
+            onClick={() => invoiceCamera.current?.click()}
+          >
+            <Camera size={19} /> Zrób zdjęcie faktury
+          </button>
+          <p>Po odczycie zdjęcia sprawdź pozycje i kwoty w „Do sprawdzenia”.</p>
           <p>
             Do 15 MB na plik i 100 MB łącznie. Skoroszyt może zawierać wiele
             arkuszy. W każdym umieść pozycje jednej faktury z kolumnami „Data”,
@@ -1943,6 +1968,7 @@ export default function App() {
           <p>
             {doc.info.seller} · {doc.info.date && showDate(doc.info.date)} ·{" "}
             {states[doc.status]}
+            {doc.info.photo && " · Zdjęcie faktury"}
             <br />
             {doc.name}
           </p>
@@ -1984,8 +2010,26 @@ export default function App() {
               dokumentu wynosi {money(doc.info.expected)}.
             </p>
           )}
+          {doc.status === "review" && doc.info.photoDraft && (
+            <PhotoInvoiceForm
+              key={doc.id}
+              invoice={doc}
+              place={place}
+              busy={busy}
+              error={error}
+              onSubmit={submit(async (f) => {
+                const result = await api("photo-invoice", f);
+                await refresh(place);
+                if (result.status === "ok") {
+                  close();
+                  notify("Rozliczono fakturę ze zdjęcia.");
+                }
+              })}
+            />
+          )}
           {!pending(doc) &&
             doc.status !== "duplicate" &&
+            (!doc.info.photoDraft || doc.status === "ignored") &&
             !doc.info.inventory &&
             !doc.info.dailySales && (
               <form
