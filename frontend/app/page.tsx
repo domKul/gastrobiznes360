@@ -146,6 +146,7 @@ export default function App() {
   const [printMode, setPrintMode] = useState<PrintMode>();
   const input = useRef<HTMLInputElement>(null),
     invoiceCamera = useRef<HTMLInputElement>(null),
+    invoiceCameraPlace = useRef<number>(0),
     seq = useRef(0),
     printing = useRef(false),
     manual = useRef(false),
@@ -428,20 +429,26 @@ export default function App() {
     };
     notify(messages[String(f.get("mode"))] || messages[action]);
   }
-  function upload(files: FileList | null) {
-    if (!files?.length || sending || !place) return;
+  function openInvoiceCamera(restaurant: number) {
+    if (sending || !places.some(({ id }) => id === restaurant)) return;
+    invoiceCameraPlace.current = restaurant;
+    invoiceCamera.current?.click();
+  }
+  function upload(files: FileList | null, restaurant = place) {
+    if (!files?.length || sending || !restaurant) return;
     const f = new FormData();
-    f.set("place", String(place));
+    f.set("place", String(restaurant));
     Array.from(files).forEach((file) => f.append("files", file));
     send(true);
     open("");
-    go("home");
+    if (restaurant === place) go("home");
+    else choose(restaurant, "home");
     run(async () => {
       const result = await api("upload", f);
       showImportDetails(false);
       track(result.batch);
       notify("Przesłano pliki · " + files.length + ".");
-      await refresh(place);
+      await refresh(restaurant);
     }).finally(() => send(false));
   }
   const error = msg && (
@@ -675,7 +682,8 @@ export default function App() {
         accept="image/*"
         capture="environment"
         onChange={(e) => {
-          upload(e.target.files);
+          upload(e.target.files, invoiceCameraPlace.current);
+          invoiceCameraPlace.current = 0;
           e.target.value = "";
         }}
       />
@@ -728,7 +736,23 @@ export default function App() {
             </div>
           )}
           {screen === "start" ? (
-            <StartPage />
+            <>
+              {places.length > 0 && (
+                <button
+                  type="button"
+                  className="primary invoice-camera home-invoice-camera"
+                  disabled={sending}
+                  onClick={() =>
+                    places.length === 1
+                      ? openInvoiceCamera(places[0].id)
+                      : open("camera-place")
+                  }
+                >
+                  <Camera size={20} /> Zrób zdjęcie faktury
+                </button>
+              )}
+              <StartPage />
+            </>
           ) : screen === "recipes" ? (
             <Recipes
               key={recipePlace ?? "library"}
@@ -1685,6 +1709,34 @@ export default function App() {
           </button>
         </Modal>
       )}
+      {modal === "camera-place" && (
+        <Modal title="Wybierz restaurację" close={close}>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              const restaurant = new FormData(event.currentTarget).get(
+                "restaurant",
+              );
+              openInvoiceCamera(Number(restaurant));
+            }}
+          >
+            <label>
+              Restauracja
+              <select name="restaurant" defaultValue={place} required>
+                <option value="">Wybierz restaurację</option>
+                {places.map(({ id, name }) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button type="submit" className="primary" disabled={sending}>
+              <Camera size={19} /> Otwórz aparat
+            </button>
+          </form>
+        </Modal>
+      )}
       {modal === "upload" && (
         <Modal title="Dodaj faktury" close={close}>
           <p>{current?.name} · do 250 dokumentów naraz</p>
@@ -1705,7 +1757,7 @@ export default function App() {
           <button
             type="button"
             className="outline invoice-camera"
-            onClick={() => invoiceCamera.current?.click()}
+            onClick={() => openInvoiceCamera(place)}
           >
             <Camera size={19} /> Zrób zdjęcie faktury
           </button>

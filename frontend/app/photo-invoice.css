@@ -6,6 +6,13 @@
   .invoice-camera {
     display: inline-flex;
   }
+
+  .home-invoice-camera {
+    width: 100%;
+    min-height: 3rem;
+    margin-bottom: 0.8rem;
+    justify-content: center;
+  }
 }
 
 .photo-invoice-form h3 {
