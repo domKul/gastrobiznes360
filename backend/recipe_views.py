@@ -1,5 +1,6 @@
 import io
 import json
+from collections import defaultdict
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
@@ -15,12 +16,19 @@ UNITS = ("g", "kg", "ml", "l", "szt.")
 MAX_PHOTO_BYTES = 5 * 1024 * 1024
 
 
+def accessible_restaurants(user):
+    places = Restaurant.objects.all()
+    return places if user.is_superuser else places.filter(users=user)
+
+
 def visible_recipes(user):
     recipes = Recipe.objects.all()
     if user.is_superuser:
         return recipes
     return recipes.filter(
-        Q(restaurant__isnull=True, author=user) | Q(restaurant__users=user)
+        Q(author=user)
+        | Q(restaurants__users=user)
+        | Q(used_by__recipe__restaurants__users=user)
     ).distinct()
 
 
@@ -41,14 +49,15 @@ def decimal_quantity(value):
     return quantity
 
 
-def recipe_data(recipe, user):
+def recipe_data(recipe, user, direct, inherited):
     return {
         "id": recipe.pk,
         "name": recipe.name,
         "kind": recipe.kind,
         "yield": str(recipe.yield_quantity),
         "instructions": recipe.instructions,
-        "restaurant": recipe.restaurant_id,
+        "restaurants": sorted(direct | inherited),
+        "sharedRestaurants": sorted(direct),
         "author": recipe.author_id,
         "photo": recipe.has_photo
         if hasattr(recipe, "has_photo")
@@ -66,6 +75,25 @@ def recipe_data(recipe, user):
             for row in recipe.ingredients.all()
         ],
     }
+
+
+def serialize_recipes(recipes, user):
+    recipe_ids = [recipe.pk for recipe in recipes]
+    places = accessible_restaurants(user).values("pk")
+    shares = Recipe.restaurants.through.objects.filter(restaurant_id__in=places)
+    direct, inherited = defaultdict(set), defaultdict(set)
+    for recipe_id, place_id in shares.filter(recipe_id__in=recipe_ids).values_list(
+        "recipe_id", "restaurant_id"
+    ):
+        direct[recipe_id].add(place_id)
+    for sauce_id, place_id in RecipeIngredient.objects.filter(
+        component_id__in=recipe_ids, recipe__restaurants__in=places
+    ).values_list("component_id", "recipe__restaurants"):
+        inherited[sauce_id].add(place_id)
+    return [
+        recipe_data(recipe, user, direct[recipe.pk], inherited[recipe.pk])
+        for recipe in recipes
+    ]
 
 
 def read_photo(upload):
@@ -93,6 +121,11 @@ def ingredients_from_form(raw, recipe):
     if not all(isinstance(item, dict) for item in items):
         raise ValueError("Sprawdź dane składników.")
     rows = []
+    existing_components = (
+        set(recipe.ingredients.values_list("component_id", flat=True))
+        if recipe.pk
+        else set()
+    )
     for position, item in enumerate(items):
         component_id = item.get("component")
         quantity = decimal_quantity(item.get("quantity", ""))
@@ -104,14 +137,16 @@ def ingredients_from_form(raw, recipe):
             ):
                 raise ValueError("Sos z biblioteki można dodać jako składnik dania.")
             sauces = Recipe.objects.select_for_update().filter(
-                kind=Recipe.Kind.SAUCE, restaurant_id=recipe.restaurant_id
+                pk=component_id, kind=Recipe.Kind.SAUCE
             )
-            if not recipe.restaurant_id:
-                sauces = sauces.filter(author_id=recipe.author_id)
-            if not sauces.filter(pk=component_id).exists():
-                raise ValueError(
-                    "Wybierz sos z tej samej restauracji lub osobistej biblioteki."
+            if component_id not in existing_components:
+                sauces = (
+                    sauces.filter(author_id=recipe.author_id)
+                    if recipe.author_id
+                    else sauces.none()
                 )
+            if not sauces.exists():
+                raise ValueError("Wybierz sos ze swojej biblioteki.")
             rows.append(
                 RecipeIngredient(
                     recipe=recipe,
@@ -153,25 +188,11 @@ def save_recipe(request, recipe):
     yield_quantity = decimal_quantity(data.get("yield", ""))
     if kind == Recipe.Kind.DISH and yield_quantity != int(yield_quantity):
         raise ValueError("Podaj liczbę całych porcji.")
-    restaurant_id = int(data["restaurant"]) if data.get("restaurant") else None
-    if restaurant_id is not None and not 0 < restaurant_id < 2**63:
-        raise ValueError("Wybierz prawidłową restaurację.")
-    if restaurant_id and restaurant_id != recipe.restaurant_id:
-        places = Restaurant.objects.all()
-        if not request.user.is_superuser:
-            places = places.filter(users=request.user)
-        if not places.filter(pk=restaurant_id).exists():
-            raise ValueError("Wybierz restaurację, do której masz dostęp.")
-    if (
-        recipe.pk
-        and (recipe.restaurant_id != restaurant_id or recipe.kind != kind)
-        and recipe.used_by.exists()
-    ):
+    if recipe.pk and recipe.kind != kind and recipe.used_by.exists():
         raise ValueError("Najpierw odepnij sos od dań, które go używają.")
     recipe.name = name
     recipe.kind = kind
     recipe.instructions = instructions
-    recipe.restaurant_id = restaurant_id
     recipe.yield_quantity = yield_quantity
     rows = ingredients_from_form(data.get("ingredients", "[]"), recipe)
     if request.FILES.get("photo"):
@@ -185,9 +206,43 @@ def save_recipe(request, recipe):
     record(
         request.user,
         AuditEvent.Action.RECIPE,
-        recipe.restaurant,
         receptura=recipe.name,
         operacja="Dodano" if created else "Zmieniono",
+    )
+
+
+def share_recipe(request, recipe):
+    selected = json.loads(request.POST.get("restaurants", "null"))
+    if not isinstance(selected, list) or not all(
+        type(pk) is int and 0 < pk < 2**63 for pk in selected
+    ):
+        raise ValueError("Wybierz prawidłowe restauracje.")
+    available = set(accessible_restaurants(request.user).values_list("pk", flat=True))
+    selected = set(selected)
+    if selected - available:
+        raise ValueError("Wybierz restauracje, do których masz dostęp.")
+    current = set(recipe.restaurants.values_list("pk", flat=True))
+    added = selected - current
+    if added:
+        foreign_sauces = (
+            Recipe.objects.filter(used_by__recipe=recipe)
+            .exclude(author_id=recipe.author_id)
+            .distinct()
+            .prefetch_related("restaurants")
+        )
+        for sauce in foreign_sauces:
+            if added.difference(place.pk for place in sauce.restaurants.all()):
+                raise ValueError(
+                    "Autor powiązanego sosu musi najpierw udostępnić go tym restauracjom."
+                )
+    updated = (current - available) | selected
+    recipe.restaurants.set(updated)
+    record(
+        request.user,
+        AuditEvent.Action.RECIPE,
+        receptura=recipe.name,
+        operacja="Zmieniono udostępnienie",
+        restauracje=sorted(updated),
     )
 
 
@@ -213,7 +268,7 @@ def recipe_api(request, recipe_id=None):
         )
         return JsonResponse(
             {
-                "recipes": [recipe_data(recipe, request.user) for recipe in recipes],
+                "recipes": serialize_recipes(recipes, request.user),
                 "user": request.user.pk,
             }
         )
@@ -241,15 +296,17 @@ def recipe_api(request, recipe_id=None):
                 record(
                     request.user,
                     AuditEvent.Action.RECIPE,
-                    recipe.restaurant,
                     receptura=recipe.name,
                     operacja="Usunięto",
                 )
                 recipe.delete()
                 return JsonResponse({"ok": True})
+            if recipe_id and request.POST.get("action") == "share":
+                share_recipe(request, recipe)
+                return JsonResponse({"ok": True})
             save_recipe(request, recipe)
             return JsonResponse(
-                {"recipe": recipe_data(recipe, request.user)},
+                {"recipe": serialize_recipes([recipe], request.user)[0]},
                 status=201 if recipe_id is None else 200,
             )
     except (ValueError, InvalidOperation, OverflowError) as exc:
