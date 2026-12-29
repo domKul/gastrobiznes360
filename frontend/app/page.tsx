@@ -49,7 +49,7 @@ import { Recipes } from "./recipes";
 import { PurchaseProductList } from "./purchase-product-list";
 import { PrintReport, type PrintMode } from "./print-report";
 
-const LOGIN_ANIMATION_MS = 2250;
+const LOGIN_ANIMATION_MS = 1125;
 const REMEMBERED_LOGIN = "gastro:remembered-login";
 
 type Auth = { logged: boolean; setup: boolean; admin?: boolean };

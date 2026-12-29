@@ -944,7 +944,7 @@ select {
 .reconciliation-status li + li { margin-top: .35rem; }
 
 .login-flame {
-  animation: login-departure var(--login-animation, 2250ms) ease-in both;
+  animation: login-departure var(--login-animation, 1125ms) ease-in both;
   pointer-events: none;
 }
 .login-arrived {

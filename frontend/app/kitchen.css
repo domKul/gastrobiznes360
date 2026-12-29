@@ -187,10 +187,10 @@
 
 .kitchen-ignition .stove-flames {
   transform-origin: 224px 361px;
-  animation: ignition-rise var(--login-animation, 2250ms) cubic-bezier(.22, .7, .31, 1) both;
+  animation: ignition-rise var(--login-animation, 1125ms) cubic-bezier(.22, .7, .31, 1) both;
 }
 .kitchen-ignition .lick {
-  animation: ignition-lick var(--login-animation, 2250ms) ease-out both;
+  animation: ignition-lick var(--login-animation, 1125ms) ease-out both;
 }
 @keyframes ignition-rise {
   0% { transform: scale(1); }
@@ -213,7 +213,7 @@
   overflow: hidden;
   pointer-events: none;
   z-index: 20;
-  animation: login-fire-band var(--login-animation, 2250ms) cubic-bezier(.18, .8, .26, 1) both;
+  animation: login-fire-band var(--login-animation, 1125ms) cubic-bezier(.18, .8, .26, 1) both;
 }
 .login-fire-band svg {
   display: block;
