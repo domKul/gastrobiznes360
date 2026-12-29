@@ -85,8 +85,9 @@ export const colors = [
   "#91704d",
   "#878987",
 ];
+export const FOOD_CATEGORY = "Żywność";
 export function categoryLabel(name: string) {
-  return name === "Żywność" ? "Spożywcze" : name;
+  return name === FOOD_CATEGORY ? "Spożywcze" : name;
 }
 export const money = (n: number | undefined) =>
   n === undefined
@@ -260,7 +261,7 @@ export function summary(data: Report, range: Span, cats: string[]) {
       .reduce((s, l) => s + l.value, 0),
   }));
   const total = categories.reduce((s, c) => s + c.value, 0),
-    food = categories.find(({ name }) => name === "Żywność")?.value || 0;
+    food = categories.find(({ name }) => name === FOOD_CATEGORY)?.value || 0;
   const { sales, opening, closing } = period;
   const used = opening + food - closing;
   const ratio =
