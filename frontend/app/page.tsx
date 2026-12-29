@@ -46,7 +46,7 @@ import { InvoiceLines } from "./invoice-lines";
 import { FoodCosts } from "./food-costs";
 import { PrintReport, type PrintMode } from "./print-report";
 
-const LOGIN_ANIMATION_MS = 1400;
+const LOGIN_ANIMATION_MS = 2250;
 const REMEMBERED_LOGIN = "gastro:remembered-login";
 
 type Auth = { logged: boolean; setup: boolean; admin?: boolean };
@@ -57,7 +57,7 @@ import {
   type Screen,
   type Destination,
 } from "./workspace";
-import { Kitchen } from "./kitchen";
+import { Kitchen, LoginFlames } from "./kitchen";
 const fields = [
   ["sales", "Sprzedaż produktów spożywczych"],
   ["opening", "Stan magazynu na początek"],
@@ -509,6 +509,7 @@ export default function App() {
             <ArrowRight />
           </button>
         </form>
+        {loginMotion === "flame" && <LoginFlames />}
       </div>
     );
   const issues = data.docs.filter(issue);
