@@ -52,6 +52,7 @@ class AuditEvent(models.Model):
         LOGIN = "login", "Zalogowano"
         LOGOUT = "logout", "Wylogowano"
         PASSWORD = "password", "Zmieniono hasło"
+        RECIPE = "recipe", "Receptury"
         ADMIN = "admin", "Zmiana w panelu administratora"
 
     created = models.DateTimeField(auto_now_add=True, db_index=True)
@@ -64,3 +65,36 @@ class AuditEvent(models.Model):
         ordering = ["-id"]
         verbose_name = "zdarzenie"
         verbose_name_plural = "Logi działań"
+
+
+class Recipe(models.Model):
+    class Kind(models.TextChoices):
+        DISH = "dish", "Danie"
+        SAUCE = "sauce", "Sos"
+
+    author = models.ForeignKey("auth.User", on_delete=models.SET_NULL, null=True)
+    restaurant = models.ForeignKey(
+        Restaurant, on_delete=models.CASCADE, null=True, blank=True
+    )
+    name = models.CharField(max_length=140)
+    kind = models.CharField(max_length=5, choices=Kind.choices)
+    yield_quantity = models.DecimalField(max_digits=10, decimal_places=3)
+    instructions = models.TextField(blank=True)
+    photo = models.BinaryField(null=True, editable=False)
+    updated = models.DateTimeField(auto_now=True)
+
+
+class RecipeIngredient(models.Model):
+    recipe = models.ForeignKey(
+        Recipe, on_delete=models.CASCADE, related_name="ingredients"
+    )
+    component = models.ForeignKey(
+        Recipe, on_delete=models.RESTRICT, null=True, blank=True, related_name="used_by"
+    )
+    name = models.CharField(max_length=140, blank=True)
+    quantity = models.DecimalField(max_digits=10, decimal_places=3)
+    unit = models.CharField(max_length=5)
+    position = models.PositiveSmallIntegerField()
+
+    class Meta:
+        ordering = ("position",)

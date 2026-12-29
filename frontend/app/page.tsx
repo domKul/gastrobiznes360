@@ -45,6 +45,7 @@ import {
 import { Charts, StockChart } from "./charts";
 import { InvoiceLines } from "./invoice-lines";
 import { FoodCosts } from "./food-costs";
+import { Recipes } from "./recipes";
 import { PurchaseProductList } from "./purchase-product-list";
 import { PrintReport, type PrintMode } from "./print-report";
 
@@ -127,6 +128,7 @@ export default function App() {
     [batch, track] = useState(""),
     [importDetails, showImportDetails] = useState(false),
     [loading, load] = useState(true);
+  const [recipePlace, setRecipePlace] = useState<number | null>(null);
   const [allPeriods, showAllPeriods] = useState(false);
   const [more, expand] = useState(false),
     [busy, lock] = useState(false);
@@ -217,6 +219,12 @@ export default function App() {
   }
   function navigate(id: number, destination: Destination) {
     if (sending && id !== place) return;
+    if (destination === "recipes") {
+      setRecipePlace(id || null);
+      if (id && id !== place) choose(id, "recipes");
+      else go("recipes");
+      return;
+    }
     const target = destination === "upload" ? "home" : destination;
     if (id === place) {
       go(target);
@@ -376,7 +384,7 @@ export default function App() {
     return () => clearInterval(timer);
   }, [place, !!running, loading]);
   useEffect(() => {
-    if (!batch || modal) return;
+    if (!batch || modal || screen === "recipes") return;
     const next = data.docs.find(
       (d) =>
         d.batch === batch &&
@@ -389,7 +397,7 @@ export default function App() {
       pick(next.id);
       open("stockPeriod");
     }
-  }, [batch, modal, data.docs]);
+  }, [batch, modal, data.docs, screen]);
   const submit =
     (fn: (f: FormData) => Promise<void>) => (e: FormEvent<HTMLFormElement>) => {
       e.preventDefault();
@@ -636,6 +644,7 @@ export default function App() {
       d.info.direction !== "unknown",
   ).length;
   const partial = r.visible.filter(issue).length;
+  const documentScreen = screen !== "start" && screen !== "recipes";
   const title =
     screen === "home"
       ? "Food cost"
@@ -662,18 +671,19 @@ export default function App() {
       }
       onDragOver={(e) => {
         e.preventDefault();
-        if (!modal && place) dragging(true);
+        if (!modal && place && screen !== "recipes") dragging(true);
       }}
       onDrop={(e) => {
         e.preventDefault();
         dragging(false);
-        if (!modal) upload(e.dataTransfer.files);
+        if (!modal && screen !== "recipes") upload(e.dataTransfer.files);
       }}
     >
       <Workspace
         account={() => open("account")}
         places={places}
         current={current}
+        globalRecipes={screen === "recipes" && recipePlace === null}
         screen={screen}
         issues={issues.length}
         sending={sending}
@@ -702,6 +712,13 @@ export default function App() {
           )}
           {screen === "start" ? (
             <StartPage />
+          ) : screen === "recipes" ? (
+            <Recipes
+              key={recipePlace ?? "library"}
+              restaurant={recipePlace}
+              places={places}
+              notify={notify}
+            />
           ) : (
             <div className="top">
               <div>
@@ -758,7 +775,7 @@ export default function App() {
               </div>
             </div>
           )}
-          {screen !== "start" &&
+          {documentScreen &&
             jobs.length > 0 &&
             done === jobs.length &&
             !importDetails && (
@@ -770,7 +787,7 @@ export default function App() {
                 Wyniki ostatniego importu
               </button>
             )}
-          {screen !== "start" &&
+          {documentScreen &&
             (sending ||
               (jobs.length > 0 && (done !== jobs.length || importDetails))) && (
               <div className="progress">
@@ -860,7 +877,7 @@ export default function App() {
                 />
               </div>
             )}
-          {screen === "start" ? null : loading ? (
+          {!documentScreen ? null : loading ? (
             <p>Ładowanie dokumentów…</p>
           ) : !place ? null : (
             <>
@@ -1447,7 +1464,7 @@ export default function App() {
           )}
         </main>
       </Workspace>
-      {current && screen !== "start" && (
+      {current && documentScreen && (
         <PrintReport
           mode={printMode || (screen === "home" ? "summary" : "register")}
           place={current}

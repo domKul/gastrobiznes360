@@ -27,6 +27,7 @@ from .inventory import inventory_preview, inventory_totals
 from .jobs import enqueue
 from .models import AuditEvent, Invoice, Period, Restaurant
 from .parser import Invalid, cents
+from .recipe_views import recipe_api, recipe_photo
 from .roles import role_of
 
 Action = AuditEvent.Action
@@ -400,6 +401,9 @@ urlpatterns = [
     path("admin/", admin_site.urls),
     path("assets/<path:path>", serve, {"document_root": settings.STATIC_ROOT}),
     path("api/session", session),
+    path("api/recipes", recipe_api),
+    path("api/recipes/<int:recipe_id>", recipe_api),
+    path("api/recipes/<int:recipe_id>/photo", recipe_photo),
     path("api/<str:action>", api),
     path("", serve, {"document_root": out, "path": "index.html"}),
     path("_next/<path:path>", serve, {"document_root": out / "_next"}),

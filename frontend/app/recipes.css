@@ -1,0 +1,207 @@
+.recipes-screen {
+  padding-block: 1.5rem 2.5rem;
+}
+.recipe-page-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1.4rem;
+}
+.recipe-page-heading p {
+  color: #566a5d;
+  font-weight: 650;
+  margin: 0 0 0.4rem;
+}
+.recipe-page-heading h1 {
+  margin: 0;
+}
+.recipe-page-heading h1 span {
+  color: #b94a2c;
+}
+.recipe-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  margin-bottom: 1.1rem;
+}
+.recipe-filters select {
+  width: auto;
+}
+.recipe-filters .search {
+  margin: 0;
+}
+.recipe-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 235px), 1fr));
+  gap: 1rem;
+}
+.recipe-card {
+  overflow: hidden;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: #fffef9;
+}
+.recipe-card > button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  text-align: left;
+}
+.recipe-card > button:hover {
+  background: #f3f5e9;
+}
+.recipe-photo {
+  display: block;
+  aspect-ratio: 4 / 3;
+  width: 100%;
+  object-fit: cover;
+  background: #e4eee1;
+}
+.recipe-no-photo {
+  display: grid;
+  place-items: center;
+  color: #416751;
+  background: radial-gradient(ellipse at 70% 20%, #edf3da, #dce9df 62%);
+}
+.recipe-no-photo.sauce {
+  color: #995438;
+  background: radial-gradient(ellipse at 70% 20%, #f9edd0, #f3d9b8 72%);
+}
+.recipe-no-photo svg {
+  width: 22%;
+  height: auto;
+  stroke-width: 1.2;
+}
+.recipe-card-caption {
+  display: grid;
+  gap: 0.35rem;
+  padding: 1rem;
+}
+.recipe-card-caption > strong {
+  display: flex;
+  gap: 0.4rem;
+  justify-content: space-between;
+  align-items: baseline;
+  font: 560 1.45rem var(--serif);
+  color: var(--ink);
+}
+.recipe-card-caption svg {
+  flex: none;
+}
+.recipe-card-caption > span {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.recipe-back {
+  padding-inline: 0;
+  margin-bottom: 0.65rem;
+}
+.recipe-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(1rem, 3vw, 2rem);
+}
+.recipe-detail .recipe-photo {
+  border-radius: 14px;
+}
+.recipe-detail-body h2 {
+  margin: 0.25rem 0 0.5rem;
+}
+.recipe-detail-body h3 {
+  margin-top: 1rem;
+}
+.recipe-ingredient-list {
+  margin: 0.75rem 0;
+}
+.recipe-ingredient-list > div {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--line);
+}
+.recipe-ingredient-list dd {
+  margin: 0;
+  white-space: nowrap;
+  font-weight: 720;
+}
+.recipe-ingredient-list button {
+  padding: 0;
+  text-align: left;
+  text-decoration: underline;
+}
+.recipe-instructions {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.recipe-card-actions {
+  flex-wrap: wrap;
+  margin-top: 1rem;
+}
+.recipe-delete {
+  color: #963721;
+}
+.recipe-editor {
+  max-width: 920px;
+}
+.recipe-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem 0.85rem;
+}
+.recipe-editor form > label,
+.recipe-ingredients-title {
+  margin-top: 0.9rem;
+}
+.recipe-ingredient-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0.5rem;
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--line);
+}
+.recipe-ingredients-title {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.recipe-ingredients-title .actions {
+  flex-wrap: wrap;
+}
+.recipe-editor textarea {
+  width: 100%;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+  background: white;
+  font: inherit;
+  resize: vertical;
+}
+.recipe-editor .recipe-checkbox {
+  gap: 0.5rem;
+  align-items: center;
+}
+.recipe-editor > form > .primary {
+  margin-top: 0.9rem;
+}
+.restaurant-panel .library-link {
+  margin-top: -0.5rem;
+}
+@media (max-width: 720px) {
+  .recipe-detail {
+    grid-template-columns: 1fr;
+  }
+  .recipe-page-heading {
+    flex-wrap: wrap;
+  }
+  .recipe-ingredient-fields {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  }
+  .recipe-ingredient-fields label:first-child {
+    grid-column: 1 / -1;
+  }
+}
