@@ -4,7 +4,7 @@ from django.db import models
 class Restaurant(models.Model):
     name = models.CharField(max_length=100)
     nip = models.CharField(max_length=10, blank=True)
-    ksef_unit = models.CharField(max_length=16, default="", blank=True)
+    ksef_unit = models.CharField(max_length=16, default="", db_default="", blank=True)
     users = models.ManyToManyField("auth.User", blank=True)
 
     def __str__(self):
