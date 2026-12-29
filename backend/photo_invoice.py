@@ -1,10 +1,11 @@
 import io
 import json
+import os
 import re
 import subprocess
 from pathlib import Path
 
-from PIL import Image, ImageOps
+from PIL import Image, ImageChops, ImageFilter, ImageOps
 
 from .parser import Invalid, cents, clean, iso, match
 
@@ -20,13 +21,16 @@ QUANTITY_UNIT = re.compile(
 )
 AMOUNT_COLUMNS = re.compile(
     r"cena(?: jednostkowa)?(?: netto| brutto)?|"
-    r"(?:wartosc|kwota)(?: sprzedazy)? (?:netto|vat|brutto)"
+    r"(?:wartosc|kwota)(?: sprzedazy)? (?:netto|vat|brutto)|\b(?:netto|brutto)\b"
 )
 NET_TOTAL = re.compile(
-    rf"(?:\b(?:razem|suma|lacznie|ogolem)\s+(?:wartosc\s+)?netto|"
-    rf"\b(?:wartosc|kwota)\s+netto\s+(?:razem|ogolem))\s*:?\s*({MONEY})"
+    rf"(?:\b(?:razem|suma|lacznie|ogolem)\s+(?:wartosc\w*\s+)?(?:sprzedazy\s+)?netto|"
+    rf"\b(?:wartosc|kwota)\s+netto\s+(?:razem|ogolem))\s*:?\s*(?:PLN\s+)?({MONEY})"
 )
+DATE = r"(?:\d{4}\s*-\s*\d{2}\s*-\s*\d{2}|\d{2}\s*[./,:-]\s*\d{2}\s*[./,:-]\s*\d{4})"
+NUMBER = r"([\w./-]*\d[\w./-]*)\b"
 NIP = re.compile(r"\bNIP\s*:?\s*((?:\d[ -]*){9}\d)(?!\d)", re.IGNORECASE)
+OCR_FIELDS = ("number", "date", "seller", "vendor", "buyer", "expected")
 
 
 def is_photo(name):
@@ -60,11 +64,9 @@ def photo_preview(name, raw):
     return output
 
 
-def scan_photo(name, raw):
-    image = decode_photo(name, raw)
-    image.thumbnail((2800, 2800))
+def recognize_text(image, mode):
     output = io.BytesIO()
-    ImageOps.autocontrast(image.convert("L")).save(output, "PNG")
+    image.save(output, "PNG")
     try:
         result = subprocess.run(
             [
@@ -74,50 +76,127 @@ def scan_photo(name, raw):
                 "-l",
                 "pol+eng",
                 "--psm",
-                "6",
+                str(mode),
                 "-c",
                 "preserve_interword_spaces=1",
             ],
             input=output.getvalue(),
             capture_output=True,
             check=True,
-            timeout=30,
+            timeout=12,
+            env={**os.environ, "OMP_THREAD_LIMIT": "1"},
         )
-        text = result.stdout.decode("utf-8", errors="replace")[:40_000]
+        return result.stdout.decode("utf-8", errors="replace")[:40_000]
     except (OSError, subprocess.SubprocessError):
-        text = ""
-    return read_photo_text(text)
+        return ""
+
+
+def scan_photo(name, raw):
+    image = decode_photo(name, raw)
+    image.thumbnail((3000, 3000))
+    gray = image.convert("L")
+    plain = ImageOps.autocontrast(gray)
+    draft = read_photo_text(recognize_text(plain, 6))
+    if complete_reading(draft):
+        return draft
+    try:
+        from .photo_layout import read_photo_layout, recognize_layout
+
+        layout = read_photo_layout(recognize_layout(image))
+    except (ImportError, OSError, RuntimeError, ValueError):
+        layout = read_photo_text("")
+    if complete_reading(layout):
+        return layout
+
+    background = gray.filter(ImageFilter.GaussianBlur(25))
+    leveled = ImageChops.subtract(gray, background, offset=235)
+    leveled = leveled.point(lambda pixel: min(255, max(0, (pixel - 150) * 3)))
+    alternate = read_photo_text(recognize_text(leveled, 11))
+    if complete_reading(alternate):
+        return alternate
+    plain.thumbnail((2300, 2300))
+    return combine_readings(
+        layout, draft, alternate, read_photo_text(recognize_text(plain, 3))
+    )
+
+
+def complete_reading(draft):
+    return (
+        all(draft[key] for key in ("number", "date", "seller"))
+        and bool(draft["lines"])
+        and draft["expected"] == sum(row["value"] for row in draft["lines"])
+    )
+
+
+def combine_readings(*readings):
+    def score(draft):
+        return (
+            bool(complete_reading(draft)),
+            bool(
+                draft["lines"]
+                and draft["expected"] == sum(row["value"] for row in draft["lines"])
+            ),
+            len(draft["lines"]),
+            sum(draft[key] not in ("", None) for key in OCR_FIELDS),
+        )
+
+    ranked = sorted(readings, key=score, reverse=True)
+    best = ranked[0].copy()
+    for key in OCR_FIELDS:
+        if best[key] in ("", None):
+            values = {
+                draft[key] for draft in ranked[1:] if draft[key] not in ("", None)
+            }
+            if len(values) == 1:
+                best[key] = values.pop()
+    return best
+
+
+def parse_photo_date(date):
+    normalized = re.sub(r"\s", "", date).replace(",", ".").replace(":", ".")
+    try:
+        return iso(normalized) if normalized else ""
+    except Invalid:
+        return ""
 
 
 def read_photo_text(text):
     rows = [line.strip() for line in text.splitlines() if line.strip()]
     plain = text.translate(POLISH)
+    header = "\n".join(rows[:30]).translate(POLISH)
     number = match(
-        r"(?:numer\s+faktury|faktura(?:\s+(?:vat|nr))*(?:\s+korygujaca)?|\bnr\s+faktury)"
-        r"\s*[:#]?\s*([\w./-]*\d[\w./-]*)\b",
-        plain,
+        r"\b(?:numer\s+faktury|faktura(?:\s+(?:vat|nr))*(?:\s+korygujaca)?|nr\s+faktury)"
+        rf"\s*[:#]?\s*{NUMBER}",
+        header,
     )
-    date = match(
-        r"data\s+wystawienia\s*:?\s*(\d{4}-\d{2}-\d{2}|\d{2}[./-]\d{2}[./-]\d{4})",
-        plain,
-    )
-    try:
-        date = iso(date) if date else ""
-    except Invalid:
-        date = ""
+    if not number and re.search(r"\bfaktura\b", header, re.IGNORECASE):
+        number = match(rf"(?m)^numer[\t :#]*\s*{NUMBER}", header)
+    date = match(rf"\b(?:data\s+)?wystawienia[ :|]*\s*({DATE})", header)
+    if not date and re.search(r"\bwystawienia\b", header, re.IGNORECASE):
+        dates = set(re.findall(DATE, "\n".join(header.splitlines()[:9])))
+        if len(dates) == 1:
+            date = dates.pop()
+    date = parse_photo_date(date)
     seller = ""
-    for index, row in enumerate(rows):
-        if row.translate(POLISH).casefold().startswith("sprzedawca"):
-            detail = row[len("sprzedawca") :]
+    for index, row in enumerate(rows[:30]):
+        party = re.match(r"^(sprzedawca|dostawca|wystawca)\b", row, re.IGNORECASE)
+        if party:
+            detail = row[party.end() :]
             after = re.split(r"\bnabywca\b", detail, maxsplit=1, flags=re.IGNORECASE)[
                 0
             ].strip(" :")
             if after and not after.casefold().startswith("nip"):
                 seller = clean(after)
-            elif not detail.strip(" :") and index + 1 < len(rows):
-                candidate = rows[index + 1]
-                if not candidate.casefold().startswith(("nip", "nabywca")):
-                    seller = clean(re.split(r"\s{2,}", candidate, maxsplit=1)[0])
+            else:
+                for candidate in rows[index + 1 : index + 5]:
+                    if candidate.casefold().startswith("nabywca"):
+                        break
+                    if not candidate.casefold().startswith(("nip", "adres")):
+                        seller = clean(re.split(r"\s{2,}", candidate, maxsplit=1)[0])
+                        seller = re.sub(
+                            r"^nazwa\s*:\s*", "", seller, flags=re.IGNORECASE
+                        )
+                        break
             break
     nips = [re.sub(r"\D", "", nip) for nip in NIP.findall(text)]
     expected = NET_TOTAL.search(plain.casefold())
@@ -138,10 +217,16 @@ def read_photo_text(text):
 def read_photo_lines(rows):
     net_column = None
     lines = []
-    for row in rows:
+    for index, row in enumerate(rows):
         normalized = clean(row.translate(POLISH)).casefold()
-        if "nazwa" in normalized:
-            columns = AMOUNT_COLUMNS.findall(normalized)
+        if "nazwa" in normalized or "opis pozycji" in normalized:
+            following = []
+            for candidate in rows[index + 1 : index + 3]:
+                if ROW_NUMBER.match(candidate):
+                    break
+                following.append(candidate)
+            heading = clean(" ".join([row, *following]).translate(POLISH)).casefold()
+            columns = AMOUNT_COLUMNS.findall(heading)
             net_column = next(
                 (
                     i

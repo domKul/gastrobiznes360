@@ -12,7 +12,7 @@ from .categories import classify, invoice_direction, rule_key
 from .models import Invoice, Restaurant
 from .parser import Invalid, NoInvoiceTable, parse_all
 from .inventory import inventory_preview
-from .photo_invoice import is_photo, scan_photo
+from .photo_invoice import combine_readings, complete_reading, is_photo, scan_photo
 from .sales import sales_report
 
 
@@ -91,12 +91,16 @@ def process_next():
         raw = bytes(job.source)
         if is_photo(job.name):
             info = scan_photo(job.name, raw)
+            if job.info.get("photoDraft"):
+                info = combine_readings(info, job.info)
             job.info = info
             job.status = "review"
             job.reason = (
-                "Sprawdź odczyt zdjęcia przed rozliczeniem."
-                if info["lines"]
-                else "Uzupełnij dane z faktury na zdjęciu."
+                "Sprawdź odczytane dane i zatwierdź fakturę."
+                if complete_reading(info)
+                else "Odczyt jest częściowy. Porównaj zaznaczone pola ze zdjęciem."
+                if info["lines"] or info["date"] or info["number"]
+                else "Nie udało się odczytać danych. Ponów odczyt lub zrób wyraźniejsze zdjęcie."
             )
             job.save(update_fields=["info", "status", "reason", "updated"])
             return True
