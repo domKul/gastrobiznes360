@@ -623,10 +623,6 @@ select {
     display: grid;
     grid-template-columns: 1fr 1fr 1fr;
   }
-  .metrics button {
-    grid-row: 1/3;
-    grid-column: 3;
-  }
   .cost {
     width: 26%;
   }
@@ -736,9 +732,6 @@ select {
   }
   .metrics strong {
     font-size: 16px;
-  }
-  .metrics button {
-    grid-area: 3/1/4/-1;
   }
   .box {
     padding: 16px 13px;

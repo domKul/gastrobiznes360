@@ -495,9 +495,6 @@
     display: grid;
     grid-template-columns: 1fr 1fr 1fr;
   }
-  .metrics button {
-    grid-area: 1/3/3/4;
-  }
   .metrics strong {
     font-size: 17px;
   }
@@ -669,9 +666,6 @@
   .metrics {
     grid-template-columns: 1fr 1fr;
     padding: 15px 16px;
-  }
-  .metrics button {
-    grid-area: 3/1/4/-1;
   }
   .metrics strong {
     font-size: 16px;

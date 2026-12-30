@@ -93,12 +93,13 @@ export const FOOD_CATEGORY = "Żywność";
 export function categoryLabel(name: string) {
   return name === FOOD_CATEGORY ? "Spożywcze" : name;
 }
-export const money = (n: number | undefined) =>
+export const money = (n: number | undefined, signed = false) =>
   n === undefined
     ? "—"
     : (n / 100).toLocaleString("pl-PL", {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
+        signDisplay: signed ? "exceptZero" : "auto",
       }) + " zł";
 export const showDate = (v: string) => v.split("-").reverse().join(".");
 export const iso = (d: Date) =>
@@ -268,6 +269,7 @@ export function summary(data: Report, range: Span, cats: string[]) {
     food = categories.find(({ name }) => name === FOOD_CATEGORY)?.value || 0;
   const { sales, opening, closing } = period;
   const used = opening + food - closing;
+  const costDifference = Number.isFinite(used) ? used - food : undefined;
   const ratio =
     Number.isFinite(used) && sales > 0 && used >= 0
       ? (100 * used) / sales
@@ -314,5 +316,6 @@ export function summary(data: Report, range: Span, cats: string[]) {
     stockIncomplete,
     ratio,
     used,
+    costDifference,
   };
 }
