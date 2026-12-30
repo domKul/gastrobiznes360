@@ -517,13 +517,58 @@ class ImportTests(TestCase):
             {"action": "login", "email": email, "password": "test-haslo-2026"},
         )
         self.assertTrue(response.json()["logged"])
+        self.assertEqual(response.json()["profile"]["displayName"], email)
         cookie = response.cookies["sessionid"]
         self.assertTrue(cookie["httponly"])
         self.assertGreaterEqual(int(cookie["max-age"]), 30 * 24 * 3600 - 1)
         self.assertLessEqual(int(cookie["max-age"]), 30 * 24 * 3600)
         self.assertTrue(self.client.get("/api/session").json()["logged"])
         self.client.post("/api/session", {"action": "logout"})
-        self.assertFalse(self.client.get("/api/session").json()["logged"])
+        session = self.client.get("/api/session").json()
+        self.assertFalse(session["logged"])
+        self.assertIsNone(session["profile"])
+
+    def test_user_can_update_own_name_without_changing_login_or_permissions(self):
+        from django.contrib.auth.models import User
+
+        other = User.objects.create_user("other@example.com", first_name="Jan")
+        user = User.objects.create_user(
+            "chef@example.com", first_name="Anna", last_name="Kowalska"
+        )
+        self.place.users.add(user)
+        self.client.logout()
+        self.assertEqual(self.client.post("/api/profile").status_code, 401)
+        self.client.force_login(user)
+        self.assertEqual(
+            self.client.get("/api/session").json()["profile"]["displayName"],
+            "Anna Kowalska",
+        )
+        self.assertEqual(
+            self.client.post(
+                "/api/profile", {"firstName": " ", "lastName": "Nowak"}
+            ).status_code,
+            400,
+        )
+        response = self.client.post(
+            "/api/profile",
+            {
+                "firstName": " Maria ",
+                "lastName": "Nowak-Kowalska",
+                "username": "other@example.com",
+                "user": other.pk,
+                "role": "system",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["displayName"], "Maria Nowak-Kowalska")
+        session = self.client.get("/api/session").json()
+        self.assertEqual(session["profile"], response.json())
+        self.assertEqual(session["profile"]["username"], "chef@example.com")
+        self.assertEqual(session["role"], "owner")
+        places = self.client.get("/api/restaurants").json()["places"]
+        self.assertEqual(places[0]["owners"], ["Maria Nowak-Kowalska"])
+        other.refresh_from_db()
+        self.assertEqual(other.first_name, "Jan")
 
 
 class RecipeTests(TestCase):

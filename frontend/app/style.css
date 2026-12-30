@@ -462,6 +462,11 @@ label {
   overflow-wrap: anywhere;
   grid-template-columns: minmax(0, 1fr);
 }
+.account-name-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 15px;
+}
 label {
   gap: 6px;
   font-weight: 700;
