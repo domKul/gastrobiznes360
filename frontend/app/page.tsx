@@ -54,7 +54,12 @@ import { PrintReport, type PrintMode } from "./print-report";
 const LOGIN_ANIMATION_MS = 1125;
 const REMEMBERED_LOGIN = "gastro:remembered-login";
 
-type Auth = { logged: boolean; setup: boolean; admin?: boolean };
+type Auth = {
+  logged: boolean;
+  setup: boolean;
+  admin?: boolean;
+  role?: "system" | "administrator" | "owner" | null;
+};
 import {
   Mark,
   StartPage,
@@ -110,6 +115,8 @@ export default function App() {
     [canCreate, setCanCreate] = useState(false),
     [places, setPlaces] = useState<Place[]>([]),
     [cats, setCats] = useState<string[]>([]);
+  const canManageRestaurant =
+    auth?.role === "system" || auth?.role === "administrator";
   const [loginEmail, setLoginEmail] = useState("");
   const [rememberLogin, setRememberLogin] = useState(false);
   const [loginMotion, setLoginMotion] = useState<"idle" | "flame" | "arrived">(
@@ -221,6 +228,7 @@ export default function App() {
   }
   function navigate(id: number, destination: Destination) {
     if (sending && id !== place) return;
+    if (destination === "settings" && !canManageRestaurant) return;
     if (destination === "recipes") {
       setRecipePlace(id || null);
       if (id && id !== place) choose(id, "recipes");
@@ -687,6 +695,7 @@ export default function App() {
     >
       <Workspace
         account={() => open("account")}
+        canManageRestaurant={canManageRestaurant}
         places={places}
         current={current}
         globalRecipes={screen === "recipes" && recipePlace === null}
@@ -719,7 +728,11 @@ export default function App() {
           {screen === "start" ? (
             <StartPage />
           ) : screen === "settings" ? (
-            <RestaurantSettings key={place} place={current} notify={notify} />
+            canManageRestaurant ? (
+              <RestaurantSettings key={place} place={current} notify={notify} />
+            ) : (
+              <StartPage />
+            )
           ) : screen === "recipes" ? (
             <Recipes
               key={recipePlace ?? "library"}

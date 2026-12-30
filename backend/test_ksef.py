@@ -7,7 +7,7 @@ from zipfile import ZipFile
 
 from cryptography.hazmat.primitives import padding
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
-from django.contrib.auth.models import User
+from django.contrib.auth.models import Group, User
 from django.test import TestCase
 from django.utils import timezone
 
@@ -15,6 +15,7 @@ from .jobs import process_next
 from .ksef_client import KsefError, b64, records
 from .ksef_sync import process_ksef
 from .models import Invoice, KsefConnection, KsefInvoice, Restaurant
+from .roles import ADMIN_GROUP
 
 NIP = "1234567890"
 NUMBER = "1234567890-20260101-000000000001-01"
@@ -33,7 +34,9 @@ META = {
 class KsefTests(TestCase):
     def setUp(self):
         self.place = Restaurant.objects.create(name="Bistro", nip=NIP)
-        self.user = User.objects.create_user("wlasciciel-ksef")
+        self.user = User.objects.create_user("administrator-ksef")
+        group, _ = Group.objects.get_or_create(name=ADMIN_GROUP)
+        self.user.groups.add(group)
         self.place.users.add(self.user)
         self.client.force_login(self.user)
 
@@ -62,6 +65,31 @@ class KsefTests(TestCase):
             )
             package_records.side_effect = [[(metadata, XML)], []]
             self.assertTrue(process_ksef())
+
+    def test_owner_has_access_to_report_but_cannot_manage_ksef(self):
+        self.assertEqual(self.connect().status_code, 200)
+        owner = User.objects.create_user("wlasciciel-ksef")
+        self.place.users.add(owner)
+        self.client.force_login(owner)
+
+        self.assertEqual(
+            self.client.get("/api/report", {"place": self.place.pk}).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.client.get("/api/ksef", {"place": self.place.pk}).status_code, 403
+        )
+        self.assertEqual(self.connect().status_code, 403)
+        for action in ("sync", "disconnect", "assign"):
+            with self.subTest(action=action):
+                self.assertEqual(self.form(action).status_code, 403)
+
+    def test_system_administrator_can_manage_ksef_without_restaurant_membership(self):
+        self.client.force_login(User.objects.create_superuser("admin-systemu-ksef"))
+        self.assertEqual(
+            self.client.get("/api/ksef", {"place": self.place.pk}).status_code, 200
+        )
+        self.assertEqual(self.connect().status_code, 200)
 
     def test_opt_in_and_deduplication_after_document_deletion(self):
         self.assertEqual(self.connect().status_code, 200)

@@ -42,6 +42,7 @@ export function Mark() {
 
 type WorkspaceProps = {
   places: Place[];
+  canManageRestaurant: boolean;
   current?: Place;
   globalRecipes: boolean;
   screen: Screen;
@@ -57,6 +58,7 @@ type WorkspaceProps = {
 function Branch({
   place,
   active,
+  canManageRestaurant,
   screen,
   issues,
   sending,
@@ -64,6 +66,7 @@ function Branch({
 }: {
   place: Place;
   active: boolean;
+  canManageRestaurant: boolean;
   screen: Screen;
   issues: number;
   sending: boolean;
@@ -110,17 +113,19 @@ function Branch({
           </i>
           <span>{place.name}</span>
         </button>
-        <button
-          type="button"
-          className="restaurant-settings-button"
-          aria-label={"Ustawienia restauracji " + place.name}
-          title="Ustawienia restauracji"
-          disabled={sending && !active}
-          onClick={() => select(place.id, "settings")}
-          aria-current={active && screen === "settings" ? "page" : undefined}
-        >
-          <Settings aria-hidden="true" />
-        </button>
+        {canManageRestaurant && (
+          <button
+            type="button"
+            className="restaurant-settings-button"
+            aria-label={"Ustawienia restauracji " + place.name}
+            title="Ustawienia restauracji"
+            disabled={sending && !active}
+            onClick={() => select(place.id, "settings")}
+            aria-current={active && screen === "settings" ? "page" : undefined}
+          >
+            <Settings aria-hidden="true" />
+          </button>
+        )}
         <button
           aria-controls={"options-" + place.id}
           aria-label={(expanded ? "Zwiń " : "Rozwiń ") + place.name}
@@ -205,6 +210,7 @@ function Branch({
 
 export function Workspace({
   places,
+  canManageRestaurant,
   current,
   globalRecipes,
   screen,
@@ -277,6 +283,7 @@ export function Workspace({
             key={p.id}
             place={p}
             active={current?.id === p.id}
+            canManageRestaurant={canManageRestaurant}
             issues={issues}
             screen={globalRecipes ? "start" : screen}
             sending={sending}
