@@ -1007,6 +1007,15 @@ export default function App() {
                         {money(Number.isFinite(r.used) ? r.used : r.food)}
                       </strong>
                     </div>
+                    <div>
+                      <span>Różnica kosztów i zakupów</span>
+                      <strong>{money(r.costDifference, true)}</strong>
+                      <small>
+                        {r.costDifference === undefined
+                          ? "Uzupełnij stany magazynu"
+                          : "Koszty spożywcze − zakupy spożywcze"}
+                      </small>
+                    </div>
                     <button className="outline" onClick={() => open("period")}>
                       <BookOpen />
                       Dane okresu

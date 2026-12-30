@@ -89,6 +89,10 @@ export function PrintReport({
                 <dd>{money(hasStocks ? report.used : report.food)}</dd>
               </div>
               <div>
+                <dt>Różnica kosztów i zakupów spożywczych</dt>
+                <dd>{money(report.costDifference, true)}</dd>
+              </div>
+              <div>
                 <dt>Rzeczywisty food cost</dt>
                 <dd>{report.ratio === null ? "—" : percent(report.ratio)}</dd>
               </div>

@@ -46,6 +46,8 @@ Aplikacja wybiera dostępne źródło w tej kolejności.
 
 Przykład. Stan początkowy wynosi 12 000 zł, zakupy 35 000 zł, stan końcowy 11 000 zł, a sprzedaż 120 000 zł. Koszty spożywcze wynoszą 36 000 zł, a food cost **30%**. Bez stanów granicznych **Koszty spożywcze z faktur** pokazują kwotę zakupów. Jeśli wynik opiera się na niepełnych danych, przeczytaj oznaczenie i szczegóły w **Dane okresu**.
 
+**Różnica kosztów i zakupów** to koszty spożywcze minus zakupy spożywcze. W przykładzie wynosi **+1 000 zł**, ponieważ zapas zmalał. Wynik ujemny oznacza wzrost wartości zapasu. Wskaźnik jest dostępny po uzupełnieniu obu stanów magazynu.
+
 - **Zakupy w czasie** pokazują przebieg zakupów dziennie lub narastająco. **Struktura wydatków** pokazuje podział kwot netto z faktur. Inwentury wpływają na rozliczenie kosztów spożywczych i procent, a wykresy zakupów pokazują faktury.
 - **Pozycje zakupowe** grupują produkty według nazwy i jednostki z dokumentów. Umożliwiają porównanie ilości, łącznej wartości, średniej ceny i cen na poszczególnych fakturach. Średnia korzysta z pozycji zakupowych z podaną dodatnią ilością. Korekty zmieniają łączną wartość, lecz nie są dodawane do średniej ceny i liczby kupionych jednostek.
 - Różnica między stanami obejmuje także ewentualne straty. Sam wskaźnik nie wskazuje ich przyczyny. Do sprawdzenia skoku wydatków wykorzystaj kategorię, produkt i faktury źródłowe.
