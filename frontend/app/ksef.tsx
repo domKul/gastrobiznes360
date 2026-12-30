@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, Link2, RefreshCw } from "lucide-react";
+import { ChevronDown, Link2, RefreshCw } from "lucide-react";
 import { api, type Place, showDate } from "./data";
 import "./ksef.css";
 
@@ -24,14 +24,42 @@ type Connection = {
   }[];
 };
 
-export function KsefPanel({
+type RestaurantSettingsProps = {
+  place: Place | undefined;
+  notify: (message: string) => void;
+};
+
+export function RestaurantSettings({ place, notify }: RestaurantSettingsProps) {
+  const [ksefOpen, setKsefOpen] = useState(false);
+
+  return (
+    <section className="restaurant-settings">
+      <header>
+        <p className="caption">{place?.name}</p>
+        <h1>
+          Ustawienia restauracji<b>.</b>
+        </h1>
+      </header>
+      {place && (
+        <details onToggle={(event) => setKsefOpen(event.currentTarget.open)}>
+          <summary className="box restaurant-integration-summary">
+            <Link2 size={18} aria-hidden="true" />
+            <strong>KSeF</strong>
+            <ChevronDown size={18} aria-hidden="true" />
+          </summary>
+          {ksefOpen && <KsefPanel place={place} notify={notify} />}
+        </details>
+      )}
+    </section>
+  );
+}
+
+function KsefPanel({
   place,
-  back,
   notify,
 }: {
-  place: Place | undefined;
-  back: () => void;
-  notify: (message: string) => void;
+  place: Place;
+  notify: RestaurantSettingsProps["notify"];
 }) {
   const [connection, setConnection] = useState<Connection>();
   const [busy, setBusy] = useState(false);
@@ -42,12 +70,11 @@ export function KsefPanel({
 
   async function load() {
     const current = ++version.current;
-    const value = await api("ksef?place=" + place?.id);
+    const value = await api("ksef?place=" + place.id);
     if (version.current === current) setConnection(value);
   }
 
   useEffect(() => {
-    if (!place) return;
     function refresh() {
       if (!document.hidden)
         load().catch((error: Error) => setNotice(error.message));
@@ -58,12 +85,12 @@ export function KsefPanel({
       clearInterval(timer);
       version.current++;
     };
-  }, [place?.id]);
+  }, [place.id]);
 
   async function submit(
     action: string,
     data = new FormData(),
-    destination = place?.id,
+    destination = place.id,
   ) {
     if (!destination || busy) return;
     data.set("place", String(destination));
@@ -105,25 +132,12 @@ export function KsefPanel({
 
   return (
     <section className="ksef-panel">
-      <button type="button" className="ksef-back" onClick={back}>
-        <ArrowLeft size={17} /> Wróć do faktur
-      </button>
-      <header className="row">
-        <div>
-          <p className="caption">{place?.name}</p>
-          <h1>
-            KSeF<b>.</b>
-          </h1>
-        </div>
-      </header>
       {notice && (
         <p role="alert" className="warning">
           {notice}
         </p>
       )}
-      {!place ? (
-        <p>Wybierz restaurację.</p>
-      ) : !connection ? (
+      {!connection ? (
         <p>Ładowanie ustawień KSeF…</p>
       ) : !connection.canManage ? (
         <p className="box">

@@ -1,17 +1,37 @@
-.ksef-panel {
+.restaurant-settings {
   display: grid;
   gap: 1rem;
   padding-block: 1rem 2rem;
 }
 
-.ksef-back {
-  justify-self: start;
-  padding-inline: 0;
+.restaurant-integration-summary {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  cursor: pointer;
 }
 
-.ksef-panel h1,
+.restaurant-integration-summary::-webkit-details-marker {
+  display: none;
+}
+
+.restaurant-integration-summary > svg:last-child {
+  margin-inline-start: auto;
+}
+
+.restaurant-settings details[open] > summary > svg:last-child {
+  transform: rotate(180deg);
+}
+
+.restaurant-settings h1,
 .ksef-panel h2 {
   margin: 0;
+}
+
+.ksef-panel {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1rem;
 }
 
 .ksef-panel .row,

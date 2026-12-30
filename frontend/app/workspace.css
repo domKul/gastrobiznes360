@@ -111,8 +111,8 @@
   padding: 12px 14px;
   font-size: 14px;
 }
-.restaurant-panel [aria-current="page"],
-.restaurant-panel [aria-current="page"]:hover {
+.restaurant-panel [aria-current="page"]:not(.restaurant-settings-button),
+.restaurant-panel [aria-current="page"]:not(.restaurant-settings-button):hover {
   background: #f8eaca;
   color: #16382b;
 }
@@ -152,6 +152,11 @@
   overflow-wrap: anywhere;
   padding-right: 2px;
   font-size: 14px;
+}
+.place-title > .restaurant-settings-button {
+  flex: 0 0 42px;
+  justify-content: center;
+  padding-inline: 0;
 }
 .place-title i {
   width: 30px;
@@ -697,4 +702,3 @@
 .food-toggle svg { transition: transform .24s; }
 .food-toggle[aria-expanded="false"] svg { transform: rotate(-90deg); }
 .food-options { margin-inline-start: .9rem; padding-inline-start: .7rem; }
-.food-options .invoice-suboption { margin-inline-start: .75rem; width: calc(100% - .75rem); }
