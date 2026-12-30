@@ -111,6 +111,17 @@ function Branch({
           <span>{place.name}</span>
         </button>
         <button
+          type="button"
+          className="restaurant-settings-button"
+          aria-label={"Ustawienia restauracji " + place.name}
+          title="Ustawienia restauracji"
+          disabled={sending && !active}
+          onClick={() => select(place.id, "settings")}
+          aria-current={active && screen === "settings" ? "page" : undefined}
+        >
+          <Settings aria-hidden="true" />
+        </button>
+        <button
           aria-controls={"options-" + place.id}
           aria-label={(expanded ? "Zwiń " : "Rozwiń ") + place.name}
           aria-expanded={expanded}
@@ -184,17 +195,6 @@ function Branch({
             >
               <ChefHat />
               Receptury
-            </button>
-            <button
-              type="button"
-              disabled={sending && !active}
-              onClick={() => select(place.id, "settings")}
-              aria-current={
-                active && screen === "settings" ? "page" : undefined
-              }
-            >
-              <Settings />
-              Ustawienia restauracji
             </button>
           </div>
         </div>

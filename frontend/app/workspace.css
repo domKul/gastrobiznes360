@@ -153,6 +153,11 @@
   padding-right: 2px;
   font-size: 14px;
 }
+.place-title > .restaurant-settings-button {
+  flex: 0 0 42px;
+  justify-content: center;
+  padding-inline: 0;
+}
 .place-title i {
   width: 30px;
   height: 30px;
