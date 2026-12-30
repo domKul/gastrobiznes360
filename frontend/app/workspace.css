@@ -111,8 +111,8 @@
   padding: 12px 14px;
   font-size: 14px;
 }
-.restaurant-panel [aria-current="page"],
-.restaurant-panel [aria-current="page"]:hover {
+.restaurant-panel [aria-current="page"]:not(.restaurant-settings-button),
+.restaurant-panel [aria-current="page"]:not(.restaurant-settings-button):hover {
   background: #f8eaca;
   color: #16382b;
 }
