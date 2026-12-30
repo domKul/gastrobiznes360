@@ -44,7 +44,6 @@ a,
 .eyebrow,
 .tags,
 .over,
-.metrics,
 .search,
 .check,
 .line {
@@ -308,15 +307,23 @@ h2 {
   text-decoration: underline;
 }
 .metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: 24px clamp(14px, 3cqi, 40px);
   border: 1px solid var(--line);
   border-radius: 0 0 22px 22px;
   background: #fffef9;
-  padding: 22px 3.2%;
-  justify-content: space-between;
+  padding: 24px 3.2%;
 }
-.metrics div {
+.metrics > div {
   display: grid;
-  gap: 3px;
+  justify-items: start;
+  gap: 4px;
+}
+.metrics > button {
+  justify-self: start;
+  align-self: center;
 }
 .metrics span,
 small,
@@ -330,6 +337,14 @@ form p,
 .metrics strong {
   font-size: 21px;
   letter-spacing: -0.6px;
+  font-variant-numeric: tabular-nums;
+}
+@container dashboard (max-width: 580px) {
+  .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 12px;
+    padding: 18px 16px;
+  }
 }
 .box {
   min-width: 0;
@@ -619,10 +634,6 @@ select {
   .heroArt {
     inset: 8px 27% 0 36%;
   }
-  .metrics {
-    display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
-  }
   .cost {
     width: 26%;
   }
@@ -721,11 +732,6 @@ select {
   .tags button {
     font-size: 10px;
     padding: 5px 9px;
-  }
-  .metrics {
-    grid-template-columns: 1fr 1fr;
-    padding: 15px 16px;
-    gap: 15px 9px;
   }
   .metrics span {
     font-size: 11px;
