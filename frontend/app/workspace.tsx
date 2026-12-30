@@ -52,6 +52,7 @@ type WorkspaceProps = {
   create?: () => void;
   logout: () => void;
   account: () => void;
+  accountName?: string | null;
   children: ReactNode;
 };
 
@@ -220,6 +221,7 @@ export function Workspace({
   create,
   logout,
   account,
+  accountName,
   children,
 }: WorkspaceProps) {
   const drawer = useRef<HTMLDialogElement>(null);
@@ -256,6 +258,11 @@ export function Workspace({
         >
           {mobile ? <X /> : <PanelRight />}
         </button>
+        {accountName && (
+          <div className="panel-account-name" title={accountName}>
+            {accountName}
+          </div>
+        )}
       </div>
       <button
         className="start-link"

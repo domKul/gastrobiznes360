@@ -54,11 +54,18 @@ import { PrintReport, type PrintMode } from "./print-report";
 const LOGIN_ANIMATION_MS = 1125;
 const REMEMBERED_LOGIN = "gastro:remembered-login";
 
+type AccountProfile = {
+  firstName: string;
+  lastName: string;
+  username: string;
+  displayName: string;
+};
 type Auth = {
   logged: boolean;
   setup: boolean;
   admin?: boolean;
   role?: "system" | "administrator" | "owner" | null;
+  profile?: AccountProfile | null;
 };
 import {
   Mark,
@@ -695,6 +702,7 @@ export default function App() {
     >
       <Workspace
         account={() => open("account")}
+        accountName={auth.profile?.displayName}
         canManageRestaurant={canManageRestaurant}
         places={places}
         current={current}
@@ -1526,6 +1534,48 @@ export default function App() {
       {modal === "account" && (
         <Modal title="Moje konto" close={close}>
           {auth.admin && <a href="/admin/">Panel administratora</a>}
+          {error}
+          <form
+            onSubmit={submit(async (f) => {
+              const profile: AccountProfile = await api("profile", f);
+              setAuth((user) => (user?.logged ? { ...user, profile } : user));
+              notify("Zapisano dane konta.");
+              const restaurants = await api("restaurants");
+              setPlaces(restaurants.places);
+              close();
+            })}
+          >
+            <h3>Dane profilu</h3>
+            <label>
+              Login
+              <input value={auth.profile?.username ?? ""} readOnly />
+            </label>
+            <div className="account-name-fields">
+              <label>
+                Imię
+                <input
+                  name="firstName"
+                  autoComplete="given-name"
+                  defaultValue={auth.profile?.firstName}
+                  maxLength={150}
+                  required
+                />
+              </label>
+              <label>
+                Nazwisko
+                <input
+                  name="lastName"
+                  autoComplete="family-name"
+                  defaultValue={auth.profile?.lastName}
+                  maxLength={150}
+                  required
+                />
+              </label>
+            </div>
+            <button className="primary" disabled={busy}>
+              Zapisz dane
+            </button>
+          </form>
           <form
             onSubmit={submit(async (f) => {
               await api("password", f);
@@ -1533,6 +1583,7 @@ export default function App() {
               notify("Hasło zostało zmienione.");
             })}
           >
+            <h3>Zmiana hasła</h3>
             <label>
               Obecne hasło
               <input
@@ -1561,7 +1612,6 @@ export default function App() {
                 required
               />
             </label>
-            {error}
             <button className="primary" disabled={busy}>
               Zmień hasło
             </button>

@@ -6,9 +6,9 @@ from decimal import InvalidOperation
 from zipfile import BadZipFile
 
 from django.conf import settings
-from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.contrib.auth.models import User
+from django.contrib.auth.password_validation import validate_password
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
@@ -17,6 +17,7 @@ from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.urls import path
 from django.utils import timezone
+from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.static import serve
 
@@ -47,6 +48,16 @@ def setup_allowed(req):
     )
 
 
+def account_profile(user):
+    return {
+        "firstName": user.first_name,
+        "lastName": user.last_name,
+        "username": user.get_username(),
+        "displayName": user.get_full_name() or user.get_username(),
+    }
+
+
+@never_cache
 @ensure_csrf_cookie
 def session(req):
     if req.method == "POST":
@@ -88,6 +99,7 @@ def session(req):
             "setup": setup_allowed(req),
             "admin": req.user.is_superuser,
             "role": role_of(req.user) if req.user.is_authenticated else None,
+            "profile": account_profile(req.user) if req.user.is_authenticated else None,
         }
     )
 
@@ -95,6 +107,15 @@ def session(req):
 def api(req, action):
     if not req.user.is_authenticated:
         return JsonResponse({"error": "Zaloguj się ponownie."}, status=401)
+    if req.method == "POST" and action == "profile":
+        first_name = req.POST.get("firstName", "").strip()
+        last_name = req.POST.get("lastName", "").strip()
+        if not (1 <= len(first_name) <= 150 and 1 <= len(last_name) <= 150):
+            return error("Podaj imię i nazwisko. Każde pole może mieć do 150 znaków.")
+        req.user.first_name = first_name
+        req.user.last_name = last_name
+        req.user.save(update_fields=["first_name", "last_name"])
+        return JsonResponse(account_profile(req.user))
     places = (
         Restaurant.objects.all()
         if req.user.is_superuser

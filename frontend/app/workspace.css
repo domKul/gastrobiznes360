@@ -80,7 +80,6 @@
 .restaurant-panel svg {
   flex: none;
 }
-.panel-brand,
 .panel-bottom,
 .place-title,
 .panel-heading {
@@ -89,6 +88,9 @@
   justify-content: space-between;
 }
 .panel-brand {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
   padding: 0 0 21px 3px;
   border-bottom: 1px solid #ffffff25;
 }
@@ -101,6 +103,17 @@
 }
 .panel-brand sup {
   color: #ffb684;
+}
+.panel-account-name {
+  grid-column: 1 / -1;
+  margin-left: 43px;
+  color: #c5dcd2;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .panel-brand button,
 .panel-bottom button:last-child {
