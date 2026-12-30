@@ -986,7 +986,7 @@ export default function App() {
                       <strong>{money(r.total - r.food)}</strong>
                     </div>
                     <div>
-                      <span>Sprzedaż produktów spożywczych</span>
+                      <span>Sprzedaż spożywcza</span>
                       <strong>{money(r.period.sales)}</strong>
                       {r.salesSource === "invoices" && (
                         <small>Z faktur sprzedażowych</small>
@@ -1010,11 +1010,9 @@ export default function App() {
                     <div>
                       <span>Różnica kosztów i zakupów</span>
                       <strong>{money(r.costDifference, true)}</strong>
-                      <small>
-                        {r.costDifference === undefined
-                          ? "Uzupełnij stany magazynu"
-                          : "Koszty spożywcze − zakupy spożywcze"}
-                      </small>
+                      {r.costDifference === undefined && (
+                        <small>Uzupełnij stany magazynu</small>
+                      )}
                     </div>
                     <button className="outline" onClick={() => open("period")}>
                       <BookOpen />

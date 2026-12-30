@@ -100,6 +100,7 @@ export const money = (n: number | undefined, signed = false) =>
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
         signDisplay: signed ? "exceptZero" : "auto",
+        useGrouping: signed ? "always" : "auto",
       }) + " zł";
 export const showDate = (v: string) => v.split("-").reverse().join(".");
 export const iso = (d: Date) =>
