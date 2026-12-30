@@ -1,53 +1,55 @@
-# Kamień milowy 1 — Food Cost
+# Food cost, faktury i inwentury
 
-Po zalogowaniu i wybraniu restauracji użytkownik otwiera jej panel Food Cost. Wrzuca jednocześnie co najmniej 30 faktur i obserwuje zmiany bez odświeżania strony. Aplikacja sama rozlicza poprawne dokumenty. Użytkownik zajmuje się tylko wyjątkami. W każdej chwili może pobrać raport dla wybranego okresu.
+[Powrót do README](../README.md)
 
-[Aplikacja lokalna](http://127.0.0.1:8765) przetwarza rzeczywiste pliki. [Instrukcja uruchomienia](../README.md) opisuje dostępny zakres. Poniżej opisano docelowe wymagania dla wersji na VPS.
+## 1. Dodaj dokumenty do właściwej restauracji
 
-## Jeden ekran pracy
+1. Otwórz **Restauracja → Food cost → Dodaj faktury**. Przeciągnij pliki albo wybierz je z dysku.
+2. Możesz przesłać do 250 dokumentów naraz. Limit wynosi 15 MB na plik i 100 MB na paczkę. Obsługiwane są PDF KSeF z warstwą tekstową, XML KSeF w PLN, XLSX, CSV oraz ZIP.
+3. Po wysłaniu paczki odczyt wykonuje się w tle. **Wyniki ostatniego importu** pokazują statusy dokumentów. Liczba rozliczonych faktur może być inna niż liczba plików w ZIP-ie. Jeden skoroszyt może zawierać wiele faktur. W paczce mogą też znaleźć się duplikaty, inwentury, raporty POS lub dokumenty do sprawdzenia.
+4. W **Faktury** użyj filtrów rodzaju dokumentu, kategorii i okresu. W rejestrze możesz pobrać oryginał. Tryb usuwania pozwala zaznaczyć pojedyncze dokumenty albo wszystkie pozycje z bieżącej listy. Zaznaczenie wszystkich wymaga dodatkowego potwierdzenia.
 
-- Nagłówek zawiera nazwę restauracji, daty od i do włącznie, skróty okresów, „Dodaj faktury” oraz „Pobierz PDF”. Domyślnie proponujemy bieżący miesiąc według czasu restauracji. Zmiana daty aktualizuje cały raport. Dane spoza okresu widać w historii importu.
-- Na górze widać rzeczywisty food cost, zakupy spożywcze netto, wszystkie zakupy netto i sprzedaż gastronomiczną netto. Obok każdej niedostępnej wartości jest informacja, czego brakuje. W trakcie importu wynik jest oznaczony jako częściowy.
-- Wykres zakupów pokazuje kwoty w kolejnych dniach, tygodniach lub miesiącach zależnie od długości okresu. Wykres kategorii pokazuje udział i kwotę netto. Kliknięcie kategorii filtruje listę pozycji. Z niej użytkownik otwiera fakturę i wiersz źródłowy. Podział na kategorie dotyczy zakupów, a nie zużycia.
-- Trend rzeczywistego food costu łączy wyłącznie porównywalne okresy z kompletem danych. Luki pozostają widoczne. Porównanie z celem restauracji wyrażamy w punktach procentowych. Kwoty i jednostki są dostępne też bez najechania kursorem.
+### Co sprawdza automat
 
-## Od plików do wyniku
+- **Wielokartkowy Excel.** Import szuka rozpoznawalnych nagłówków i czyta arkusze osobno. W tabeli zakupowej potrzebne są dane pozwalające odczytać datę, numer dokumentu, nazwę pozycji i kwotę netto. Arkusze bez rozpoznawalnego układu zgłasza do sprawdzenia.
+- **Kierunek faktury.** NIP restauracji porównywany jest z NIP-em sprzedawcy i nabywcy. Gdy nie da się ustalić kierunku, wybierz zakup albo sprzedaż w szczegółach dokumentu.
+- **Duplikaty i przypisanie.** System sprawdza kopie plików i tożsamość rozpoznanych faktur. Ten sam numer u tego samego dostawcy z różną kwotą wymaga wyjaśnienia. Faktura wykorzystana w innym lokalu lub dokument pasujący do wspólnego NIP-u mogą wymagać potwierdzenia.
+- **Kategorie i sumy.** Braki mają wyróżnione pola i filtr pozycji bez kategorii. Przy obsługiwanej rozbieżności sum UI pozwala jawnie potwierdzić rozliczenie według odczytanych pozycji. Odczyt w kolejce lub pozycja wymagająca decyzji może oznaczać, że wynik okresu jest częściowy.
 
-1. Jedno pole przyjmuje wiele plików Excel XLSX, CSV i XML faktur zakupowych z KSeF. Operator może przeciągnąć pliki lub użyć selektora. Wysyłka zaczyna się po wyborze. System zachowuje restaurację wskazaną przy rozpoczęciu. Po przesłaniu plików można zamknąć kartę.
-2. Każdy plik przechodzi niezależnie przez odczyt, dopasowanie kolumn, rozpoznanie dokumentów, weryfikację nabywcy, sprawdzenie sum i klasyfikację pozycji. Liczniki plików i faktur są odrębne, ponieważ arkusz może zawierać wiele faktur.
-3. Program najpierw używa reguł restauracji i słownika, a przy włączonym AI pobiera sugestie dla nieznanych pozycji. Jednoznaczne, zgodne dokumenty zapisuje automatycznie. Sprzeczne przypisanie restauracji, nieczytelne kwoty, nowa sugestia AI lub niezgodność sum trafiają do kolejki z powodem i działaniem naprawczym.
-4. Cała faktura wchodzi do raportu dokładnie raz po rozwiązaniu jej wyjątków. System nie dopisuje fragmentu zakwestionowanej faktury. Identyczną kopię pomija. Porównuje numer KSeF lub zestaw danych nabywcy, dostawcy, numeru dokumentu, daty i wartości. Konflikt między różnymi plikami wymaga wyjaśnienia. Korekta zmienia kwotę o różnicę względem dokumentu źródłowego.
-5. Zapis aktualizuje kategorie, historię cen i powiązane okresy. Domyślna data zakupów to data dostawy, a przy jej braku data wystawienia oznaczona w podglądzie. Ponowienie błędnego pliku i cofnięcie importu zachowują historię zmian. Anulowanie udanego importu wycofuje jego wpływ na raport.
-6. Widać postęp, liczbę rozliczonych faktur, pominiętych kopii, wyjątków, błędów i dokumentów poza wybranym okresem. Zamiast otwierać wszystkie dokumenty użytkownik może przejść bezpośrednio do kolejki wyjątków.
+## 2. Przypisz inwentury
 
-## Zakres dat i wiarygodność wyniku
+Dodaj XLSX przez formularz importu. Po rozpoznaniu wybierz okres oraz typ inwentury.
 
-Pierwsza wersja przyjmie sprzedaż gastronomiczną netto z raportu XLSX/CSV lub wpisu ręcznego z zakresem dat. Inwentury z Excela albo ręcznie wprowadzone wartości graniczne muszą obejmować ten sam zakres produktów co zakupy. Otwarcie okresu można wziąć z zamknięcia poprzedniego dnia. Spis zbiorczy i szczegóły tego samego spisu liczymy tylko raz.
+| Typ | Rola w rozliczeniu |
+| --- | --- |
+| Początkowa | Dostarcza wartość zapasu spożywczego na otwarcie okresu. |
+| Śródokresowa | Jest widoczna w stanach magazynu danego okresu i służy do porównania spisów. |
+| Końcowa | Dostarcza wartość zapasu spożywczego na zamknięcie okresu. Zamknięcie jednego dnia może być otwarciem kolejnego. |
 
-**Zużycie żywności netto** = stan otwarcia + zakupy żywności po korektach − stan zamknięcia.
+Podgląd pokazuje wycenę według arkuszy i grup, łączną wartość magazynu oraz część spożywczą. Program korzysta z podanej wartości netto albo dostępnej ilości i ceny. Pozycje bez wyceny są oznaczane. Rozpoznane arkusze zbiorcze mogą zostać pominięte, by wartość szczegółów nie weszła do sumy drugi raz. Dla nowego układu arkusza porównaj podgląd z sumą wejściową przed rozliczeniem.
 
-**Rzeczywisty food cost** = zużycie żywności netto / sprzedaż żywności netto × 100%.
+Po zmianie zakresu dat program szuka spisów odpowiadających nowym granicom. Stan całego miesiąca nie jest automatycznie rozdzielany na tygodnie.
 
-Przy otwarciu 12 000 zł, zakupach żywności 35 000 zł, zamknięciu 11 000 zł i sprzedaży żywności 120 000 zł zużycie wynosi 36 000 zł, a food cost wynosi 30%. Chemia, paliwo i opakowania są oddzielnymi kategoriami. Straty zawarte w różnicy stanów nie są odejmowane ponownie.
+## 3. Uzupełnij sprzedaż spożywczą netto
 
-Gdy brakuje spisu na dowolnej granicy, nie ma pokrycia sprzedaży za cały zakres albo sprzedaż jest niedodatnia, procent pozostaje niedostępny. Panel pokazuje zakupy, dostępne dane i konkretny brak. Nie podstawiamy zera, nie dzielimy miesięcznego spisu na dni i nie nazywamy stosunku zakupów do sprzedaży rzeczywistym food costem. Przy brakujących fakturach wynik pozostaje częściowy. Użytkownik potwierdza kompletność źródeł przy zamknięciu okresu.
+Aplikacja wybiera dostępne źródło w tej kolejności.
 
-## Aktualizacje na VPS i PDF
+1. **Raport sprzedaży POS w CSV lub XLSX.** Podaj jeden wiersz na dzień. Przykładowe nagłówki to `Data` i `Sprzedaż spożywcza netto`. Kwota powinna dotyczyć produktów spożywczych po wyłączeniu baru i napojów. Gdy raporty obejmują ten sam dzień, używany jest ostatni dostępny wpis.
+2. **Dane okresu.** Wpisz sprzedaż netto dla dokładnie wybranego zakresu, gdy źródłem jest inne zestawienie.
+3. **Rozliczone faktury sprzedażowe.** Jeśli nie ma danych POS ani ręcznych, program wykorzysta sklasyfikowane pozycje spożywcze. Sprawdź, czy faktury obejmują całą sprzedaż lokalu. Sprzedaż paragonowa może wymagać osobnego raportu POS.
 
-- Django zapisuje paczkę i jej postęp w PostgreSQL. Celery z Redis obsługuje dokumenty w tle z ograniczoną równoległością. Transakcja i ograniczenie unikalności chronią przed ponownym doliczeniem dokumentu.
-- Po zatwierdzeniu transakcji serwer wysyła zdarzenie SSE z identyfikatorem restauracji, paczki i wersją raportu. Next.js pobiera aktualny zestaw danych odpowiadający aktywnym filtrom. Po ponownym połączeniu pobiera pełny stan. Zastępczo może okresowo odpytywać API. Proponowany cel to widoczna zmiana do 2 sekund od zapisu przy działającym połączeniu. To cel projektowy, nie pomiar czasu odczytu pliku.
-- „Pobierz PDF” utrwala wyświetlaną wersję raportu w chwili kliknięcia. Serwer generuje dokument A4 z nazwą restauracji, datami, godziną, stanem importu, wskaźnikami, wykresami, źródłami wyliczenia i szczegółami z aktywnym filtrem. Późniejsze zdarzenia nie zmieniają pobranego raportu. Braki i pozycje oczekujące są oznaczone także w PDF. Przy braku danych raport pokazuje zakres i przyczynę braku wyniku.
-- Dostęp do importów, zdarzeń i raportów jest ograniczony do wybranej restauracji. [Reguły restauracji i AI](restauracje-i-ai.md) oraz [plan interfejsu](frontend.md) uzupełniają ten zakres.
+## 4. Odczytaj wynik i prześledź wydatki
 
-## Kryteria odbioru pierwszego kamienia
+**Koszty spożywcze** = stan początkowy spożywczy + zakupy spożywcze netto − stan końcowy spożywczy.
 
-| Sytuacja | Oczekiwany efekt |
-|---|---|
-| 30 poprawnych, rozpoznanych faktur naraz | Jedna operacja, automatyczny zapis wszystkich, rosnący licznik i aktualizacje bez odświeżania. |
-| 27 poprawnych, jedna kopia, jeden błąd pliku i jedna nieznana pozycja | W raporcie 27 dokumentów, jedna pominięta kopia i dwa wyjątki. Naprawa obu zwiększa liczbę do 29. |
-| Zmiana dat lub restauracji podczas importu | Bieżące filtry i właściwa restauracja mają pierwszeństwo. Wyniki poprzedniego widoku nie nadpisują nowych. |
-| Zamknięcie karty po wysłaniu paczki | Praca trwa na VPS. Po powrocie operator widzi bieżące wyniki i wyjątki. |
-| Zakres bez spisu końcowego | Są wydatki, kategorie i wskazanie brakującego spisu. Dodanie spisu przelicza wynik. |
-| PDF w połowie importu | Zgodność z widokiem w chwili kliknięcia, oznaczenie częściowych danych i postęp paczki. |
+**Rzeczywisty food cost** = koszty spożywcze ÷ sprzedaż spożywcza netto × 100%.
 
-Metoda liczenia opiera się na [opisie food costu w gastronomii](https://pos.toasttab.com/blog/on-the-line/how-to-calculate-food-cost-percentage). Mechanizm aktualizacji opisuje [dokumentacja SSE](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events).
+Przykład. Stan początkowy wynosi 12 000 zł, zakupy 35 000 zł, stan końcowy 11 000 zł, a sprzedaż 120 000 zł. Koszty spożywcze wynoszą 36 000 zł, a food cost **30%**. Bez stanów granicznych **Koszty spożywcze z faktur** pokazują kwotę zakupów. Jeśli wynik opiera się na niepełnych danych, przeczytaj oznaczenie i szczegóły w **Dane okresu**.
+
+- **Zakupy w czasie** pokazują przebieg zakupów dziennie lub narastająco. **Struktura wydatków** pokazuje podział kwot netto z faktur. Inwentury wpływają na rozliczenie kosztów spożywczych i procent, a wykresy zakupów pokazują faktury.
+- **Pozycje zakupowe** grupują produkty według nazwy i jednostki z dokumentów. Umożliwiają porównanie ilości, łącznej wartości, średniej ceny i cen na poszczególnych fakturach. Średnia korzysta z pozycji zakupowych z podaną dodatnią ilością. Korekty zmieniają łączną wartość, lecz nie są dodawane do średniej ceny i liczby kupionych jednostek.
+- Różnica między stanami obejmuje także ewentualne straty. Sam wskaźnik nie wskazuje ich przyczyny. Do sprawdzenia skoku wydatków wykorzystaj kategorię, produkt i faktury źródłowe.
+
+## 5. Zapisz PDF
+
+Wybierz **PDF**, a następnie podsumowanie, raport szczegółowy lub rejestr dokumentów, zależnie od widoku. W oknie drukowania wybierz **Zapisz jako PDF**. Wydruk używa danych i filtrów bieżącego widoku. W nagłówku widnieją restauracja, okres i dane przypisanego właściciela, jeśli są dostępne.
