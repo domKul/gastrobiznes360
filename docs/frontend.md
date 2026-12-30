@@ -1,47 +1,32 @@
-# GastroBiznes360 — plan interfejsu
+# Interfejs GastroBiznes360
 
-Po zalogowaniu użytkownik trafia na ekran „Moje restauracje”. Wybór restauracji otwiera jej [panel Food Cost](food-cost.md). To pierwszy kamień milowy. Obejmuje import minimum 30 faktur naraz, automatyczną aktualizację wykresów, daty od i do oraz eksport bieżącego widoku do PDF. Szczegóły przechowywania dokumentów i reguł opisuje [plan restauracji i AI](restauracje-i-ai.md).
+[Powrót do README](../README.md)
 
-## Pierwszy projekt interakcji
+## Nawigacja
 
-Na ekranie wyboru każda restauracja ma własne zdjęcie lub monogram, nazwę, adres i liczbę dokumentów wymagających uwagi. Po kliknięciu karty jej znak płynnie przesuwa się do nagłówka panelu. Obok nazwy pozostaje przełącznik restauracji. Przycisk „Wstecz” przywraca przewinięcie listy i zaznaczoną kartę.
+Po zalogowaniu otwiera się strona główna z motywem kuchni. Panel boczny ma wspólną bibliotekę **Receptury** nad listą restauracji. Pod logo widać imię i nazwisko zalogowanej osoby. Jeśli profil jest pusty, pojawia się login.
 
-W panelu użytkownik może przejść od łącznej kwoty do konkretnej pozycji na fakturze. Na przykład wybiera miesiąc, klika „Chemia gospodarcza” na wykresie wydatków, a następnie otwiera fakturę obok przefiltrowanej tabeli. Zamknięcie podglądu zachowuje miesiąc, filtr i miejsce w tabeli. Na telefonie szczegóły otwierają się na pełnym ekranie.
+- **Restauracja.** Strzałka rozwija lub zwija wszystkie opcje lokalu. Zębatka obok strzałki prowadzi do ustawień KSeF dla ról administracyjnych.
+- **Food cost.** Kliknięcie nazwy otwiera raport. Rozwinięcie pokazuje **Faktury**, **Do sprawdzenia** i **Dodaj faktury**. Receptury konkretnego lokalu są dostępne w jego menu.
+- **Moje konto.** Użytkownik może zmieniać imię, nazwisko i hasło oraz odczytać login. Zapis imienia i nazwiska aktualizuje podpis pod logo. Administrator systemu ma tutaj link do panelu administracyjnego.
+- **Telefon.** Panel otwiera przycisk **Restauracje**. Na komputerze panel można zwinąć albo przenieść na drugą stronę.
 
-## Proponowane technologie i podział kodu
+## Wygląd i interakcje
 
-| Obszar | Rozwiązanie | Zastosowanie |
-|---|---|---|
-| Strony i nawigacja | Next.js, React, TypeScript | Wspólny układ panelu i osobne adresy restauracji. Interaktywne elementy jako komponenty klienckie. |
-| Wygląd | CSS z własnymi zmiennymi i CSS Modules | Typografia, siatka, odstępy, kolory, motywy i stany elementów. Jedna zmiana stylu obejmuje wszystkie moduły. |
-| Ruch | CSS i Motion for React | CSS do prostych zmian stanu. Motion do przejść między widokami, animacji układu i gestów. |
-| Wykresy | SVG i React, biblioteka wykresów do dobrania przy pierwszym raporcie | Własne etykiety, zaznaczenia, podpowiedzi i połączenie z tabelą. |
-| Dane | API Django | Odczyt gotowych kwot i wyników obliczeń. Frontend odpowiada za prezentację, wybór i filtrowanie. |
+- Przejście po poprawnym zalogowaniu używa animacji płomieni. Aplikacja uwzględnia systemowe ustawienie ograniczenia ruchu. Powiadomienia po operacjach znikają po około dwóch sekundach. Komunikaty wymagające działania pozostają przy formularzu lub dokumencie.
+- Wykresy w Food cost pokazują kwoty netto i etykiety serii. Przełącznik **Dziennie / Narastająco** zmienia sposób czytania zakupów w czasie. Szczegóły stanów magazynu można rozwinąć bez opuszczania raportu.
+- Stan importu jest pobierany z API. Aktywny widok sprawdza dane częściej podczas importu niż w spoczynku. Wybrany lokal i jego zakres raportu są zapamiętywane w przeglądarce. Odpowiedź dla poprzedniego widoku nie zastępuje danych aktualnego.
+- PDF korzysta z osobnego widoku drukowania i stylów wydruku. Aplikacja zapamiętuje zestaw danych podczas otwierania okna wydruku, żeby aktualizacja tła nie zmieniła raportu w tym momencie.
 
-W katalogu `frontend/src` proponujemy rozdzielić `app` (strony i nawigacja), `ui` (wspólne elementy), `styles` (motywy i typografia), `motion` (ustawienia przejść) i `features` (restauracje, import, raporty). Pozwoli to projektować kolejne warianty wyglądu na tych samych danych.
+## Gdzie rozwijać poszczególne widoki
 
-## Zasady animacji
+| Plik | Odpowiedzialność |
+| --- | --- |
+| [page.tsx](../frontend/app/page.tsx) | Logowanie, stan aplikacji, zakres dat, import, podgląd dokumentów i formularze. |
+| [workspace.tsx](../frontend/app/workspace.tsx) | Panel nawigacji, restauracje, konto i strona główna. |
+| [data.ts](../frontend/app/data.ts), [charts.tsx](../frontend/app/charts.tsx), [food-costs.tsx](../frontend/app/food-costs.tsx) | Pobieranie danych, wyliczenia okresu, wykresy i objaśnienie kosztów. |
+| [purchase-products.ts](../frontend/app/purchase-products.ts), [purchase-product-list.tsx](../frontend/app/purchase-product-list.tsx) | Grupowanie produktów, wyliczanie cen jednostkowych i przejście do faktury. |
+| [recipes.tsx](../frontend/app/recipes.tsx), [ksef.tsx](../frontend/app/ksef.tsx) | Biblioteka receptur i konfiguracja KSeF. |
+| [print-report.tsx](../frontend/app/print-report.tsx) | Trzy warianty wydruku i metadane raportu. |
 
-| Zdarzenie | Proponowany efekt | Czas wyjściowy |
-|---|---|---|
-| Wskazanie przycisku lub pola | Zmiana tła i obramowania, natychmiastowe oznaczenie fokusu klawiatury | 120 ms |
-| Wybór restauracji | Przejście znaku z karty do nagłówka, pojawienie się nowego widoku | 300 ms |
-| Zmiana miesiąca | Płynna zmiana słupków, natychmiastowe pokazanie dokładnych kwot | 220 ms |
-| Otwarcie faktury | Wysunięcie podglądu i przeniesienie fokusu do jego nagłówka | 200 ms |
-| Import dokumentów | Zmiana statusu po otrzymaniu informacji z serwera | Zależnie od przebiegu importu |
-
-- Zmiana restauracji natychmiast usuwa poprzednie kwoty z widoku. Identyfikator restauracji jest częścią adresu i kluczy pamięci podręcznej. Spóźniona odpowiedź z poprzedniego panelu nie może zastąpić bieżących danych.
-- Przy włączonym ograniczeniu ruchu pomijamy przesuwanie, skalowanie i animację wykresów. Klawiatura i dotyk zapewniają te same działania co mysz. Wartości wykresu są dostępne też w tabeli.
-- Nie animujemy każdego wiersza dużej inwentury. Biblioteki wykresów ładujemy na ekranach raportów. Przy dłuższym imporcie pokazujemy bieżący etap, a procent tylko wtedy, gdy znamy postęp.
-
-## Kolejność projektowania
-
-1. Makieta wyboru restauracji i jej panelu na komputerze i telefonie. Na niej ustalimy kierunek wizualny, kolory, typografię i tempo ruchu.
-2. Wspólne komponenty nawigacji, formularzy, tabel i paneli bocznych ze stanami ładowania, błędu i braku danych.
-3. Przejście od kategorii na wykresie do wiersza faktury i powrót z zachowaniem filtrów.
-4. Import dokumentów z podglądem danych, rozpoznanych kolumn i pozycji do poprawy.
-
-## Dokumentacja
-
-- [Next.js — komponenty serwerowe i klienckie](https://nextjs.org/docs/app/getting-started/server-and-client-components)
-- [Motion — animacje układu](https://motion.dev/docs/react-layout-animations) i [ograniczenie ruchu](https://motion.dev/docs/react-accessibility)
+Next.js generuje statyczny frontend przy budowie obrazu Docker. React obsługuje interakcje i wywołania API w przeglądarce. Style są w plikach CSS obok komponentów. Wykresy korzystają z SVG, a animacje z CSS.
