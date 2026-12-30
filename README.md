@@ -29,7 +29,7 @@ Na VPS ustaw w .env `GASTRO_HOSTS=twoja.domena,127.0.0.1` i `GASTRO_HTTPS=1`. Sk
 
 ## Opcjonalna synchronizacja KSeF
 
-W **Faktury → KSeF** zapisz token z uprawnieniem przeglądania faktur i datę początkową. Wybierz **Pobierz teraz** lub włącz automatyczne pobieranie. Przy wspólnym NIP-ie można wskazać IDWew każdego lokalu. Faktury bez jednoznacznego przypisania są dostępne do wyboru lokalu w zakładce KSeF.
+W menu wybranej restauracji otwórz **Ustawienia restauracji → KSeF**. Zapisz token z uprawnieniem przeglądania faktur i datę początkową. Wybierz **Pobierz teraz** lub włącz automatyczne pobieranie. Przy wspólnym NIP-ie można wskazać IDWew każdego lokalu. Faktury bez jednoznacznego przypisania są dostępne do wyboru lokalu w sekcji KSeF.
 
 Synchronizację wykonuje usługa `ksef` w Docker Compose. Środowiskiem domyślnym jest produkcja. Do prób z fikcyjnymi fakturami można uruchomić osobną instancję z własną bazą i `GASTRO_KSEF_ENV=test`. Zaszyfrowane tokeny są powiązane z kluczem `DJANGO_SECRET_KEY` danej instancji, więc zachowaj go przy przenoszeniu bazy.
 

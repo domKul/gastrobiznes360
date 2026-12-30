@@ -10,12 +10,12 @@ import {
   CookingPot,
   FileUp,
   House,
-  Link2,
   LogOut,
   PanelLeft,
   PanelRight,
   Plus,
   ReceiptText,
+  Settings,
   ShoppingBasket,
   Store,
   X,
@@ -25,7 +25,8 @@ import { money, showDate, issue, pending } from "./data";
 import { Kitchen } from "./kitchen";
 import "./workspace.css";
 
-export type Screen = "start" | "home" | "docs" | "review" | "recipes" | "ksef";
+export type Screen =
+  "start" | "home" | "docs" | "review" | "recipes" | "settings";
 export type Destination = Screen | "upload";
 
 export function Mark() {
@@ -90,7 +91,6 @@ function Branch({
   }, [active]);
   const options = [
     ["docs", "Faktury", ReceiptText],
-    ["ksef", "KSeF", Link2],
     ["review", "Do sprawdzenia", CircleAlert],
     ["upload", "Dodaj faktury", FileUp],
   ] as const;
@@ -160,9 +160,6 @@ function Branch({
                   {options.map(([dest, label, Icon]) => (
                     <button
                       key={dest}
-                      className={
-                        dest === "ksef" ? "invoice-suboption" : undefined
-                      }
                       disabled={sending && (!active || dest === "upload")}
                       onClick={() => select(place.id, dest)}
                       aria-current={
@@ -187,6 +184,17 @@ function Branch({
             >
               <ChefHat />
               Receptury
+            </button>
+            <button
+              type="button"
+              disabled={sending && !active}
+              onClick={() => select(place.id, "settings")}
+              aria-current={
+                active && screen === "settings" ? "page" : undefined
+              }
+            >
+              <Settings />
+              Ustawienia restauracji
             </button>
           </div>
         </div>

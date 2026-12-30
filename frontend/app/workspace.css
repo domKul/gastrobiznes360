@@ -697,4 +697,3 @@
 .food-toggle svg { transition: transform .24s; }
 .food-toggle[aria-expanded="false"] svg { transform: rotate(-90deg); }
 .food-options { margin-inline-start: .9rem; padding-inline-start: .7rem; }
-.food-options .invoice-suboption { margin-inline-start: .75rem; width: calc(100% - .75rem); }
