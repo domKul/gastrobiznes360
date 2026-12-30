@@ -9,6 +9,7 @@ from django.utils import timezone
 from .ksef_client import KsefError
 from .ksef_sync import assign_invoice, token_cipher
 from .models import AuditEvent, KsefConnection, KsefInvoice, Restaurant
+from .roles import role_of
 
 
 def error(message, status=400):
@@ -53,6 +54,8 @@ def state(connection, restaurants, place, manage):
 def ksef_api(request):
     if not request.user.is_authenticated:
         return error("Zaloguj się ponownie.", 401)
+    if role_of(request.user) not in {"system", "administrator"}:
+        return error("Ustawienia KSeF są dostępne dla administratorów.", 403)
     if request.method not in ("GET", "POST"):
         return error("Niedozwolona metoda.", 405)
     data = request.GET if request.method == "GET" else request.POST
