@@ -1,7 +1,6 @@
 import {
   categoryLabel,
   money,
-  ownerLabel,
   showDate,
   states,
   type Invoice,
@@ -18,6 +17,7 @@ type Report = ReturnType<typeof summary>;
 export function PrintReport({
   mode,
   place,
+  authorName,
   span,
   allPeriods,
   report,
@@ -28,6 +28,7 @@ export function PrintReport({
 }: {
   mode: PrintMode;
   place: Place;
+  authorName: string;
   span: Span;
   allPeriods: boolean;
   report: Report;
@@ -69,7 +70,6 @@ export function PrintReport({
         <div className="report-meta">
           <div>
             <strong>{place.name}</strong>
-            <span>{ownerLabel(place)}</span>
             {place.nip && <span>NIP {place.nip}</span>}
           </div>
           <div>
@@ -78,6 +78,7 @@ export function PrintReport({
                 ? "Wszystkie okresy"
                 : showDate(span.start) + " – " + showDate(span.end)}
             </strong>
+            {authorName && <span className="report-author">{authorName}</span>}
             {incomplete && (
               <span className="report-partial">Wynik częściowy</span>
             )}

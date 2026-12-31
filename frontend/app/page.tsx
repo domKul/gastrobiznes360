@@ -1504,6 +1504,9 @@ export default function App() {
         <PrintReport
           mode={printMode || (screen === "home" ? "summary" : "register")}
           place={current}
+          authorName={[auth.profile?.firstName, auth.profile?.lastName]
+            .filter(Boolean)
+            .join(" ")}
           span={span}
           allPeriods={allRegistry || screen === "review"}
           report={r}

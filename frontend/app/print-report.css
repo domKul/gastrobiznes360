@@ -91,6 +91,7 @@
     margin-left: 0.1em;
   }
   .report-meta {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     border-bottom: 0.6pt solid var(--report-rule);
     padding-bottom: 3.5mm;
   }
@@ -107,6 +108,10 @@
   }
   .report-meta div:last-child {
     text-align: right;
+  }
+  .report-meta .report-author {
+    color: var(--report-ink);
+    font-weight: 750;
   }
   .report-partial {
     color: #873e22;

@@ -54,4 +54,4 @@ Przykład. Stan początkowy wynosi 12 000 zł, zakupy 35 000 zł, stan końcowy 
 
 ## 5. Zapisz PDF
 
-Wybierz **PDF**, a następnie podsumowanie, raport szczegółowy lub rejestr dokumentów, zależnie od widoku. W oknie drukowania wybierz **Zapisz jako PDF**. Wydruk używa danych i filtrów bieżącego widoku. W nagłówku widnieją restauracja, okres i dane przypisanego właściciela, jeśli są dostępne.
+Wybierz **PDF**, a następnie podsumowanie, raport szczegółowy lub rejestr dokumentów, zależnie od widoku. W oknie drukowania wybierz **Zapisz jako PDF**. Wydruk używa danych i filtrów bieżącego widoku. W nagłówku widnieją restauracja, okres oraz imię i nazwisko osoby generującej raport, jeśli są uzupełnione w **Moim koncie**.
