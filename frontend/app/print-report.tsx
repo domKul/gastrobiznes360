@@ -61,9 +61,7 @@ export function PrintReport({
     <article className="print-report">
       <header className="report-header">
         <div className="report-masthead">
-          <p className="report-brand">
-            GastroBiznes<span>360</span>
-          </p>
+          {authorName && <p className="report-author">{authorName}</p>}
           <span>Wydruk {new Date().toLocaleDateString("pl-PL")}</span>
         </div>
         <h1>{title}</h1>
@@ -78,7 +76,6 @@ export function PrintReport({
                 ? "Wszystkie okresy"
                 : showDate(span.start) + " – " + showDate(span.end)}
             </strong>
-            {authorName && <span className="report-author">{authorName}</span>}
             {incomplete && (
               <span className="report-partial">Wynik częściowy</span>
             )}

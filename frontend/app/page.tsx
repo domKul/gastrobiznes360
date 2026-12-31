@@ -161,6 +161,7 @@ export default function App() {
   const input = useRef<HTMLInputElement>(null),
     seq = useRef(0),
     printing = useRef(false),
+    previousPrintTitle = useRef<string | undefined>(undefined),
     manual = useRef(false),
     promptedStock = useRef(new Set<number>()),
     toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined),
@@ -198,11 +199,26 @@ export default function App() {
     open("");
     message("");
   }
+  function preparePrintTitle() {
+    const report = document.querySelector(".print-report");
+    if (!report || previousPrintTitle.current !== undefined) return;
+    const title =
+      report.querySelector(".report-author")?.textContent?.trim() ||
+      report.querySelector("h1")?.textContent;
+    if (!title) return;
+    previousPrintTitle.current = document.title;
+    document.title = title;
+  }
   function exportPdf(mode: PrintMode) {
     close();
     printing.current = true;
     setPrintMode(mode);
-    requestAnimationFrame(() => requestAnimationFrame(() => window.print()));
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        preparePrintTitle();
+        window.print();
+      }),
+    );
   }
   async function refresh(id: number) {
     const number = ++seq.current;
@@ -360,9 +376,14 @@ export default function App() {
     run(() => session());
     const before = () => {
         printing.current = true;
+        preparePrintTitle();
       },
       after = () => {
         printing.current = false;
+        if (previousPrintTitle.current !== undefined) {
+          document.title = previousPrintTitle.current;
+          previousPrintTitle.current = undefined;
+        }
         setPrintMode(undefined);
       };
     window.addEventListener("beforeprint", before);
