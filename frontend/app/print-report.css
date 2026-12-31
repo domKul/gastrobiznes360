@@ -208,6 +208,34 @@
   .report-breakdown tbody td {
     border-bottom: 0.45pt solid var(--report-rule);
   }
+  .report-distribution {
+    display: grid;
+    grid-template-columns: 52mm minmax(0, 1fr);
+    gap: 6mm;
+    align-items: center;
+  }
+  .report-distribution .ring {
+    width: 100%;
+    max-width: none;
+  }
+  .report-distribution .ring strong {
+    color: var(--report-ink);
+    font-size: 22pt;
+  }
+  .report-distribution .ring span {
+    color: var(--report-muted);
+    font-size: 9pt;
+  }
+  .report-category {
+    display: flex;
+    align-items: center;
+    gap: 2mm;
+  }
+  .report-category svg {
+    flex: none;
+    width: 2.5mm;
+    height: 2.5mm;
+  }
   .report-breakdown tfoot {
     border-top: 1pt solid var(--report-ink);
     color: var(--report-ink);

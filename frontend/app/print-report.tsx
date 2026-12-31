@@ -9,6 +9,7 @@ import {
   type Span,
   type summary,
 } from "./data";
+import { SpendingRing, spendingShare } from "./charts";
 import "./print-report.css";
 
 export type PrintMode = "summary" | "details" | "register";
@@ -104,6 +105,64 @@ export function PrintReport({
               )}
             </div>
           </dl>
+          <section className="report-breakdown">
+            <h2>Struktura wydatków</h2>
+            {report.categories.length ? (
+              <div className={allowShare ? "report-distribution" : undefined}>
+                {allowShare && (
+                  <SpendingRing
+                    categories={report.categories}
+                    total={report.total}
+                    current={report.categories[0]}
+                  />
+                )}
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">Kategoria</th>
+                      {allowShare && (
+                        <th scope="col" className="report-numeric">
+                          Udział
+                        </th>
+                      )}
+                      <th scope="col">Kwota netto</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {report.categories.map(({ name, value, color }) => (
+                      <tr key={name}>
+                        <td>
+                          <span className="report-category">
+                            {allowShare && (
+                              <svg viewBox="0 0 10 10" aria-hidden="true">
+                                <circle cx="5" cy="5" r="5" fill={color} />
+                              </svg>
+                            )}
+                            <span>{categoryLabel(name)}</span>
+                          </span>
+                        </td>
+                        {allowShare && (
+                          <td className="report-numeric">
+                            {spendingShare(value, report.total)}
+                          </td>
+                        )}
+                        <td>{money(value)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <th>Razem</th>
+                      {allowShare && <td className="report-numeric">100%</td>}
+                      <td>{money(report.total)}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            ) : (
+              <p>Brak rozliczonych zakupów w tym okresie.</p>
+            )}
+          </section>
           <section className="report-reconciliation">
             <h2>Jak rozliczono okres</h2>
             <dl className="report-ledger">
@@ -141,46 +200,6 @@ export function PrintReport({
                 ? "Koszt spożywczy to stan początkowy plus zakupy spożywcze minus stan końcowy."
                 : "Kwota kosztów spożywczych pochodzi z faktur. Do rozliczenia magazynu potrzebne są oba stany."}
             </p>
-          </section>
-          <section className="report-breakdown">
-            <h2>Na co poszły zakupy</h2>
-            {report.categories.length ? (
-              <table>
-                <thead>
-                  <tr>
-                    <th scope="col">Kategoria</th>
-                    {allowShare && (
-                      <th scope="col" className="report-numeric">
-                        Udział
-                      </th>
-                    )}
-                    <th scope="col">Kwota netto</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {report.categories.map(({ name, value }) => (
-                    <tr key={name}>
-                      <td>{categoryLabel(name)}</td>
-                      {allowShare && (
-                        <td className="report-numeric">
-                          {percent((100 * value) / report.total)}
-                        </td>
-                      )}
-                      <td>{money(value)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-                <tfoot>
-                  <tr>
-                    <th>Razem</th>
-                    {allowShare && <td className="report-numeric">100%</td>}
-                    <td>{money(report.total)}</td>
-                  </tr>
-                </tfoot>
-              </table>
-            ) : (
-              <p>Brak rozliczonych zakupów w tym okresie.</p>
-            )}
           </section>
         </>
       )}

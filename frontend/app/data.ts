@@ -93,14 +93,13 @@ export const FOOD_CATEGORY = "Żywność";
 export function categoryLabel(name: string) {
   return name === FOOD_CATEGORY ? "Spożywcze" : name;
 }
-export const money = (n: number | undefined, signed = false) =>
+export const money = (n: number | undefined, groupThousands = false) =>
   n === undefined
     ? "—"
     : (n / 100).toLocaleString("pl-PL", {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
-        signDisplay: signed ? "exceptZero" : "auto",
-        useGrouping: signed ? "always" : "auto",
+        useGrouping: groupThousands ? "always" : "auto",
       }) + " zł";
 export const showDate = (v: string) => v.split("-").reverse().join(".");
 export const iso = (d: Date) =>
