@@ -77,17 +77,10 @@ function Branch({
   const [expanded, expand] = useState(
     () => sessionStorage.getItem(key) === "yes" || active,
   );
-  const foodKey = "gastro:food-expanded:" + place.id;
-  const [foodExpanded, expandFood] = useState(
-    () => sessionStorage.getItem(foodKey) === "yes",
-  );
-  function toggleFood(next: boolean) {
-    expandFood(next);
-    sessionStorage.setItem(foodKey, next ? "yes" : "no");
-  }
+  const [foodExpanded, expandFood] = useState(false);
   function toggle(next: boolean) {
     expand(next);
-    if (!next) toggleFood(false);
+    if (!next) expandFood(false);
     sessionStorage.setItem(key, next ? "yes" : "no");
   }
   useEffect(() => {
@@ -159,7 +152,7 @@ function Branch({
                 }
                 aria-controls={"food-options-" + place.id}
                 aria-expanded={foodExpanded}
-                onClick={() => toggleFood(!foodExpanded)}
+                onClick={() => expandFood((expanded) => !expanded)}
               >
                 <ChevronDown />
               </button>
