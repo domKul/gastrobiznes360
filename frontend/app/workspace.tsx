@@ -147,10 +147,7 @@ function Branch({
               <button
                 disabled={sending && !active}
                 aria-current={active && screen === "home" ? "page" : undefined}
-                onClick={() => {
-                  toggleFood(true);
-                  select(place.id, "home");
-                }}
+                onClick={() => select(place.id, "home")}
               >
                 <ChartNoAxesCombined />
                 Food cost
