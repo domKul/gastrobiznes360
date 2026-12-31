@@ -44,6 +44,12 @@ export function PrintReport({
   const hasStocks = Number.isFinite(report.used);
   const allowShare =
     report.total > 0 && report.categories.every(({ value }) => value >= 0);
+  const detailed = mode === "details";
+  const newPageForDocuments =
+    detailed &&
+    (documents.length > 6 ||
+      documents.reduce((rows, doc) => rows + (doc.info.lines?.length ?? 0), 0) >
+        12);
   const percent = (value: number) =>
     value.toLocaleString("pl-PL", {
       minimumFractionDigits: 1,
@@ -52,9 +58,12 @@ export function PrintReport({
   return (
     <article className="print-report">
       <header className="report-header">
-        <p className="report-brand">
-          GastroBiznes<span>360</span>
-        </p>
+        <div className="report-masthead">
+          <p className="report-brand">
+            GastroBiznes<span>360</span>
+          </p>
+          <span>Wydruk {new Date().toLocaleDateString("pl-PL")}</span>
+        </div>
         <h1>{title}</h1>
         <div className="report-meta">
           <div>
@@ -68,7 +77,6 @@ export function PrintReport({
                 ? "Wszystkie okresy"
                 : showDate(span.start) + " – " + showDate(span.end)}
             </strong>
-            <span>Data wydruku · {new Date().toLocaleDateString("pl-PL")}</span>
             {incomplete && (
               <span className="report-partial">Wynik częściowy</span>
             )}
@@ -78,24 +86,22 @@ export function PrintReport({
       {mode !== "register" && (
         <>
           <dl className="report-kpis">
-            <div className="report-total">
+            <div>
               <dt>Zakupy netto</dt>
               <dd>{money(report.total)}</dd>
               <small>Liczba rozliczonych faktur · {report.ok.length}</small>
             </div>
-            <div className="report-kpi-side">
-              <div>
-                <dt>Koszty spożywcze{hasStocks ? "" : " z faktur"}</dt>
-                <dd>{money(hasStocks ? report.used : report.food)}</dd>
-              </div>
-              <div>
-                <dt>Różnica kosztów i zakupów spożywczych</dt>
-                <dd>{money(report.costDifference, true)}</dd>
-              </div>
-              <div>
-                <dt>Rzeczywisty food cost</dt>
-                <dd>{report.ratio === null ? "—" : percent(report.ratio)}</dd>
-              </div>
+            <div>
+              <dt>Koszty spożywcze</dt>
+              <dd>{money(hasStocks ? report.used : report.food)}</dd>
+              {!hasStocks && <small>Z faktur</small>}
+            </div>
+            <div>
+              <dt>Rzeczywisty food cost</dt>
+              <dd>{report.ratio === null ? "—" : percent(report.ratio)}</dd>
+              {report.ratio === null && (
+                <small>Brak danych do obliczenia</small>
+              )}
             </div>
           </dl>
           <section className="report-reconciliation">
@@ -103,7 +109,11 @@ export function PrintReport({
             <dl className="report-ledger">
               <div>
                 <dt>Stan magazynu na początek</dt>
-                <dd>{money(report.period.opening)}</dd>
+                <dd>
+                  {report.period.opening === undefined
+                    ? "Brak stanu"
+                    : money(report.period.opening)}
+                </dd>
               </div>
               <div>
                 <dt>Zakupy spożywcze z faktur</dt>
@@ -111,11 +121,19 @@ export function PrintReport({
               </div>
               <div>
                 <dt>Stan magazynu na koniec</dt>
-                <dd>{money(report.period.closing)}</dd>
+                <dd>
+                  {report.period.closing === undefined
+                    ? "Brak stanu"
+                    : money(report.period.closing)}
+                </dd>
               </div>
               <div>
                 <dt>Sprzedaż produktów spożywczych</dt>
                 <dd>{money(report.period.sales)}</dd>
+              </div>
+              <div>
+                <dt>Różnica kosztów i zakupów spożywczych</dt>
+                <dd>{money(report.costDifference, true)}</dd>
               </div>
             </dl>
             <p>
@@ -130,9 +148,13 @@ export function PrintReport({
               <table>
                 <thead>
                   <tr>
-                    <th>Kategoria</th>
-                    {allowShare && <th>Udział</th>}
-                    <th>Kwota netto</th>
+                    <th scope="col">Kategoria</th>
+                    {allowShare && (
+                      <th scope="col" className="report-numeric">
+                        Udział
+                      </th>
+                    )}
+                    <th scope="col">Kwota netto</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -140,7 +162,9 @@ export function PrintReport({
                     <tr key={name}>
                       <td>{categoryLabel(name)}</td>
                       {allowShare && (
-                        <td>{percent((100 * value) / report.total)}</td>
+                        <td className="report-numeric">
+                          {percent((100 * value) / report.total)}
+                        </td>
                       )}
                       <td>{money(value)}</td>
                     </tr>
@@ -149,7 +173,7 @@ export function PrintReport({
                 <tfoot>
                   <tr>
                     <th>Razem</th>
-                    {allowShare && <td>100%</td>}
+                    {allowShare && <td className="report-numeric">100%</td>}
                     <td>{money(report.total)}</td>
                   </tr>
                 </tfoot>
@@ -163,62 +187,86 @@ export function PrintReport({
       {mode !== "summary" && (
         <section
           className={
-            mode === "details" && documents.length > 6
+            newPageForDocuments
               ? "report-register report-attachment"
               : "report-register"
           }
         >
-          <h2>{mode === "details" ? "Faktury i pozycje" : "Dokumenty"}</h2>
+          <h2>{detailed ? "Faktury i pozycje" : "Dokumenty"}</h2>
           <p>
-            {documents.length} dokumentów{filter ? " · " + filter : ""}
+            Liczba dokumentów: {documents.length}
+            {filter ? " · " + filter : ""}
           </p>
-          <table>
-            <thead>
-              <tr>
-                <th>Dokument / Dostawca</th>
-                <th>Data</th>
-                <th>Status</th>
-                <th>Netto</th>
-              </tr>
-            </thead>
-            {documents.map((doc) => {
-              const lines =
-                doc.info.lines?.filter(
-                  (line) => !category || line.category === category,
-                ) ?? [];
-              const amount = category
-                ? lines.reduce((sum, line) => sum + line.value, 0)
-                : (doc.info.stockTotals?.total ?? doc.info.total);
-              return (
-                <tbody key={doc.id}>
-                  <tr className="report-document">
-                    <td>
-                      <strong>{doc.info.number || doc.name}</strong>
-                      {doc.info.seller && <small>{doc.info.seller}</small>}
-                    </td>
-                    <td>{doc.info.date ? showDate(doc.info.date) : "—"}</td>
-                    <td>{states[doc.status] || "—"}</td>
-                    <td>{money(amount)}</td>
-                  </tr>
-                  {mode === "details" &&
-                    lines.map((line, index) => (
-                      <tr className="report-item" key={index}>
-                        <td colSpan={2}>{line.name}</td>
-                        <td>
-                          {categoryLabel(line.category) || "Brak kategorii"}
-                        </td>
-                        <td>{money(line.value)}</td>
-                      </tr>
-                    ))}
-                </tbody>
-              );
-            })}
-          </table>
+          {documents.length ? (
+            <table>
+              <colgroup>
+                <col style={{ width: "40%" }} />
+                <col style={{ width: "21%" }} />
+                <col style={{ width: "20%" }} />
+                <col style={{ width: "19%" }} />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th scope="col">Dokument / Dostawca</th>
+                  <th scope="col">Data{detailed && " / Nr faktury"}</th>
+                  <th scope="col">Status{detailed && " / Kategoria"}</th>
+                  <th scope="col">Kwota netto</th>
+                </tr>
+              </thead>
+              {documents.map((doc) => {
+                const lines =
+                  doc.info.lines?.filter(
+                    (line) => !category || line.category === category,
+                  ) ?? [];
+                const amount = category
+                  ? lines.reduce((sum, line) => sum + line.value, 0)
+                  : (doc.info.stockTotals?.total ?? doc.info.total);
+                return (
+                  <tbody key={doc.id}>
+                    <tr
+                      className={
+                        detailed && lines.length
+                          ? "report-document report-with-items"
+                          : "report-document"
+                      }
+                    >
+                      <td>
+                        <strong>{doc.info.number || doc.name}</strong>
+                        {doc.info.seller && <small>{doc.info.seller}</small>}
+                      </td>
+                      <td>{doc.info.date ? showDate(doc.info.date) : "—"}</td>
+                      <td>{states[doc.status] || "—"}</td>
+                      <td>{money(amount)}</td>
+                    </tr>
+                    {detailed &&
+                      lines.map((line, index) => (
+                        <tr className="report-item" key={index}>
+                          <td>
+                            {line.name}
+                            {line.qty && (
+                              <small className="report-quantity">
+                                {line.qty} {line.unit}
+                              </small>
+                            )}
+                          </td>
+                          <td>
+                            <small>{doc.info.number || doc.name}</small>
+                          </td>
+                          <td>
+                            {categoryLabel(line.category) || "Brak kategorii"}
+                          </td>
+                          <td>{money(line.value)}</td>
+                        </tr>
+                      ))}
+                  </tbody>
+                );
+              })}
+            </table>
+          ) : (
+            <p>Brak dokumentów dla wybranych filtrów.</p>
+          )}
         </section>
       )}
-      <footer className="report-footer">
-        GastroBiznes360 · {place.name} · Kwoty w PLN
-      </footer>
     </article>
   );
 }
