@@ -14,7 +14,7 @@ _Zrzuty przedstawiają działający interfejs z fikcyjnymi restauracjami, dokume
 | **Faktury** | Importować paczki PDF i XML KSeF, XLSX, CSV oraz ZIP. Filtrować zakupy, sprzedaż, raporty POS, inwentury i statusy. Przeglądać ilości, ceny jednostkowe i kwoty netto produktów z każdej kategorii. |
 | **Food cost** | Porównywać zakupy w czasie i według kategorii, rozliczać koszty spożywcze z inwenturami oraz obliczać procent w odniesieniu do sprzedaży spożywczej netto. |
 | **Receptury** | Prowadzić wspólną bibliotekę dań i sosów ze zdjęciami, składnikami, gramaturą, liczbą porcji i instrukcjami. Używać jednej receptury sosu w kilku daniach i udostępniać receptury wybranym lokalom. |
-| **Raporty** | Otwierać podsumowanie, raport szczegółowy lub rejestr dokumentów i zapisywać wydruk jako PDF. Raport pokazuje restaurację, okres i imię i nazwisko przypisanego właściciela, o ile dane są uzupełnione. |
+| **Raporty** | Otwierać podsumowanie, raport szczegółowy lub rejestr dokumentów i zapisywać wydruk jako PDF. Raport pokazuje restaurację, okres i podpis osoby zalogowanej, która wygenerowała wydruk. |
 | **Konto i administracja** | Edytować własne imię, nazwisko i hasło. Administrator systemu zarządza kontami, rolami i restauracjami oraz przegląda logi działań. |
 | **KSeF** | Opcjonalnie pobierać faktury ręcznie albo cyklicznie dla wybranego NIP-u. Ustawienia są dostępne dla administratorów w nawigacji konkretnej restauracji. |
 
