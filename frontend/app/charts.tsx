@@ -224,6 +224,67 @@ function Trend({ points }: Pick<Report, "points">) {
   );
 }
 
+type SpendingCategory = Report["categories"][number];
+
+export function spendingShare(value: number, total: number) {
+  return value > 0 && value / total < 0.0005
+    ? "<0,1%"
+    : ((100 * value) / total).toLocaleString("pl-PL", {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+      }) + "%";
+}
+
+export function SpendingRing({
+  categories,
+  total,
+  current,
+  highlight,
+  onHighlight,
+  onChoose,
+}: Pick<Report, "categories" | "total"> & {
+  current: SpendingCategory;
+  highlight?: string;
+  onHighlight?: (name: string) => void;
+  onChoose?: (name: string) => void;
+}) {
+  let offset = 0;
+  return (
+    <div className="ring" aria-hidden="true">
+      <svg viewBox="0 0 120 120">
+        {categories.map((category) => {
+          const start = offset;
+          const size = (100 * category.value) / total;
+          offset += size;
+          const fill =
+            categories.length === 1 ? 100 : size - Math.min(0.45, size * 0.12);
+          return (
+            <circle
+              key={category.name}
+              cx="60"
+              cy="60"
+              r="49"
+              fill="none"
+              stroke={category.color}
+              pathLength="100"
+              strokeDasharray={fill + " " + (100 - fill)}
+              strokeDashoffset={-start}
+              strokeWidth={highlight === category.name ? 19 : 16}
+              onMouseEnter={() => onHighlight?.(category.name)}
+              onMouseLeave={() => onHighlight?.("")}
+              onClick={() => onChoose?.(category.name)}
+            />
+          );
+        })}
+      </svg>
+      <div>
+        <strong>{spendingShare(current.value, total)}</strong>
+        <span>{categoryLabel(current.name)}</span>
+      </div>
+    </div>
+  );
+}
+
 function Breakdown({
   categories,
   total,
@@ -235,14 +296,6 @@ function Breakdown({
     categories.find((c) => c.name === highlight) ??
     categories.find((c) => c.name === "Żywność") ??
     categories[0];
-  const share = (value: number) =>
-    value > 0 && value / total < 0.0005
-      ? "<0,1%"
-      : ((100 * value) / total).toLocaleString("pl-PL", {
-          minimumFractionDigits: 1,
-          maximumFractionDigits: 1,
-        }) + "%";
-  let offset = 0;
   return (
     <section className="box breakdown">
       <div className="plot-heading">
@@ -251,40 +304,14 @@ function Breakdown({
       </div>
       <div className="distribution">
         {showRing && (
-          <div className="ring" aria-hidden="true">
-            <svg viewBox="0 0 120 120">
-              {categories.map((c) => {
-                const start = offset;
-                const size = (100 * c.value) / total;
-                offset += size;
-                const fill =
-                  categories.length === 1
-                    ? 100
-                    : size - Math.min(0.45, size * 0.12);
-                return (
-                  <circle
-                    key={c.name}
-                    cx="60"
-                    cy="60"
-                    r="49"
-                    fill="none"
-                    stroke={c.color}
-                    pathLength="100"
-                    strokeDasharray={fill + " " + (100 - fill)}
-                    strokeDashoffset={-start}
-                    strokeWidth={highlight === c.name ? 19 : 16}
-                    onMouseEnter={() => setHighlight(c.name)}
-                    onMouseLeave={() => setHighlight("")}
-                    onClick={() => choose(c.name)}
-                  />
-                );
-              })}
-            </svg>
-            <div>
-              <strong>{share(current.value)}</strong>
-              <span>{categoryLabel(current.name)}</span>
-            </div>
-          </div>
+          <SpendingRing
+            categories={categories}
+            total={total}
+            current={current}
+            highlight={highlight}
+            onHighlight={setHighlight}
+            onChoose={choose}
+          />
         )}
         <div className="categories">
           {categories.map((c) => (
@@ -299,7 +326,7 @@ function Breakdown({
             >
               <i style={{ background: c.color }} />
               <span>{categoryLabel(c.name)}</span>
-              {showRing && <small>{share(c.value)}</small>}
+              {showRing && <small>{spendingShare(c.value, total)}</small>}
               <strong>{money(c.value)}</strong>
               <ChevronRight />
             </button>
