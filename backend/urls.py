@@ -24,6 +24,7 @@ from django.views.static import serve
 from .admin import admin_site
 from .audit import delete_documents, record
 from .categories import CATEGORIES, invoice_direction, rule_key
+from .chatgpt_oauth import urlpatterns as chatgpt_oauth_urls
 from .inventory import inventory_preview
 from .jobs import enqueue, post_document
 from .ksef_views import ksef_api
@@ -31,8 +32,8 @@ from .models import AuditEvent, Invoice, Period, Restaurant
 from .parser import Invalid, cents, finalize
 from .photo_invoice import is_photo, photo_preview, reviewed_photo
 from .recipe_views import recipe_api, recipe_photo
-from .reporting import dashboard, get_document, registry
-from .roles import role_of
+from .reporting import dashboard, food_cost_report, get_document, registry
+from .roles import accessible_restaurants, role_of
 
 Action = AuditEvent.Action
 
@@ -117,11 +118,7 @@ def api(req, action):
         req.user.last_name = last_name
         req.user.save(update_fields=["first_name", "last_name"])
         return JsonResponse(account_profile(req.user))
-    places = (
-        Restaurant.objects.all()
-        if req.user.is_superuser
-        else Restaurant.objects.filter(users=req.user)
-    )
+    places = accessible_restaurants(req.user)
     if req.method == "POST" and action == "password":
         if not req.user.check_password(req.POST.get("old", "")):
             return error("Obecne hasło jest nieprawidłowe.")
@@ -188,6 +185,8 @@ def api(req, action):
     if req.method == "GET":
         if action == "report":
             return dashboard(q, place, p)
+        if action == "food-cost-summary":
+            return food_cost_report(q, place, p)
         if action == "documents":
             return registry(q, place, p)
         if action == "document":
@@ -459,7 +458,7 @@ def api(req, action):
 
 
 out = settings.ROOT / "frontend" / "out"
-urlpatterns = [
+urlpatterns = chatgpt_oauth_urls + [
     path("admin/", admin_site.urls),
     path("assets/<path:path>", serve, {"document_root": settings.STATIC_ROOT}),
     path("api/session", session),

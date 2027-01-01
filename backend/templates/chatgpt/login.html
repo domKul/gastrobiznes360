@@ -1,0 +1,18 @@
+{% extends "chatgpt/base.html" %}
+{% block title %}Logowanie do integracji{% endblock %}
+{% block content %}
+<h1>Połącz konto z ChatGPT</h1>
+<p>Zaloguj się swoim kontem GastroBiznes360, aby przejść do zgody na odczyt raportów.</p>
+<form method="post">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {{ form.username.errors }}
+    <label for="{{ form.username.id_for_label }}">E-mail GastroBiznes360</label>
+    {{ form.username }}
+    {{ form.password.errors }}
+    <label for="{{ form.password.id_for_label }}">Hasło</label>
+    {{ form.password }}
+    <input type="hidden" name="next" value="{{ next }}">
+    <div class="actions"><button type="submit">Zaloguj się</button></div>
+</form>
+{% endblock %}

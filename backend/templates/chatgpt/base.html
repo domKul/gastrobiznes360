@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="pl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>{% block title %}{% endblock %} · GastroBiznes360</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: 20px; background: #f5f4ed; color: #16392f; font: 1rem/1.5 system-ui, sans-serif; }
+        main { width: min(100%, 440px); background: #fffdf7; border: 1px solid #dfe2d6; border-radius: 20px; padding: clamp(24px, 6vw, 40px); }
+        h1 { margin: 8px 0 12px; font: 600 2.25rem/1.1 Georgia, serif; }
+        .brand { font-weight: 750; }
+        label { display: block; margin-top: 12px; font-weight: 650; }
+        input:not([type=hidden]) { display: block; width: 100%; padding: 12px; border: 1px solid #9fae9f; border-radius: 8px; font: inherit; }
+        button { border: 1px solid #174b3a; border-radius: 9px; padding: 10px 15px; color: #fff; background: #174b3a; font: inherit; font-weight: 650; cursor: pointer; }
+        button.secondary { color: #174b3a; background: transparent; }
+        .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+        .errorlist, .error { color: #922e21; }
+        a { color: #174b3a; }
+    </style>
+</head>
+<body>
+    <main>
+        <div class="brand">GastroBiznes360</div>
+        {% block content %}{% endblock %}
+    </main>
+</body>
+</html>

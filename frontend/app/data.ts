@@ -76,6 +76,19 @@ export type Invoice = {
 export type Report = {
   docs: Invoice[];
   periods: { start: string; end: string; values: Record<string, number> }[];
+  foodCost?: Span & {
+    period: Record<string, number>;
+    purchaseCount: number;
+    total: number;
+    food: number;
+    used: number | null;
+    ratio: number | null;
+    stockIds: Partial<Record<"opening" | "closing", number>>;
+    stockIncomplete: boolean;
+    salesSource: "pos" | "manual" | "invoices" | null;
+    periodDays: number;
+    partial: boolean;
+  };
   analytics?: {
     purchaseCount: number;
     salesCount: number;
@@ -179,9 +192,13 @@ export async function api(path: string, body?: FormData) {
 }
 export function summary(data: Report, range: Span, cats: string[]) {
   const { start, end } = range;
+  const server =
+    data.foodCost?.start === start && data.foodCost.end === end
+      ? data.foodCost
+      : undefined;
   const manualPeriod =
     data.periods.find((p) => p.start === start && p.end === end)?.values || {};
-  const period = { ...manualPeriod };
+  const period = { ...(server?.period ?? manualPeriod) };
   const assignedStocks = data.docs.filter(
     ({ status, info }) =>
       status === "inventory" && info.stockAssignment && info.stockTotals,
@@ -194,6 +211,9 @@ export function summary(data: Report, range: Span, cats: string[]) {
     new Date(Date.parse(date) - 86400000).toISOString().slice(0, 10);
   const previousDay = dayBefore(start);
   const stockFor = (kind: "opening" | "closing") => {
+    if (server) {
+      return assignedStocks.find(({ id }) => id === server.stockIds[kind]);
+    }
     const exact = exactStocks.find(
       ({ info }) => info.stockAssignment?.kind === kind,
     );
@@ -235,9 +255,9 @@ export function summary(data: Report, range: Span, cats: string[]) {
       ),
     ]),
   ];
-  const stockIncomplete = boundaryStocks.some(
-    ({ info }) => !!info.stockTotals?.food_missing,
-  );
+  const stockIncomplete =
+    server?.stockIncomplete ??
+    boundaryStocks.some(({ info }) => !!info.stockTotals?.food_missing);
 
   const visible = data.docs.filter(
     (d) => !d.info.date || (d.info.date >= start && d.info.date <= end),
@@ -271,14 +291,17 @@ export function summary(data: Report, range: Span, cats: string[]) {
     }
   }
   const posDays = data.analytics?.posDays ?? salesByDay.size;
-  if (posDays > 0)
-    period.sales =
-      data.analytics?.posSales ??
-      [...salesByDay.values()].reduce((sum, day) => sum + day.value, 0);
-  else if (period.sales === undefined && autoSales !== undefined)
-    period.sales = autoSales;
-  const salesSource =
-    posDays > 0
+  if (!server) {
+    if (posDays > 0)
+      period.sales =
+        data.analytics?.posSales ??
+        [...salesByDay.values()].reduce((sum, day) => sum + day.value, 0);
+    else if (period.sales === undefined && autoSales !== undefined)
+      period.sales = autoSales;
+  }
+  const salesSource = server
+    ? (server.salesSource ?? undefined)
+    : posDays > 0
       ? "pos"
       : manualPeriod.sales !== undefined
         ? "manual"
@@ -301,16 +324,22 @@ export function summary(data: Report, range: Span, cats: string[]) {
           .filter((l) => l.category === name)
           .reduce((s, l) => s + l.value, 0),
   }));
-  const total = categories.reduce((s, c) => s + c.value, 0),
-    food = categories.find(({ name }) => name === FOOD_CATEGORY)?.value || 0;
+  const total = server?.total ?? categories.reduce((s, c) => s + c.value, 0);
+  const food =
+    server?.food ??
+    categories.find(({ name }) => name === FOOD_CATEGORY)?.value ??
+    0;
   const { sales, opening, closing } = period;
-  const used = opening + food - closing;
+  const used = server ? (server.used ?? NaN) : opening + food - closing;
   const costDifference = Number.isFinite(used) ? used - food : undefined;
-  const ratio =
-    Number.isFinite(used) && sales > 0 && used >= 0
+  const ratio = server
+    ? server.ratio
+    : Number.isFinite(used) && sales > 0 && used >= 0
       ? (100 * used) / sales
       : null;
-  const days = Math.round((Date.parse(end) - Date.parse(start)) / 86400000) + 1;
+  const days =
+    server?.periodDays ??
+    Math.round((Date.parse(end) - Date.parse(start)) / 86400000) + 1;
   const step = Math.max(1, Math.ceil(days / 31));
   const day = (offset: number) =>
     new Date(Date.parse(start) + offset * 86400000).toISOString().slice(0, 10);
@@ -377,7 +406,8 @@ export function summary(data: Report, range: Span, cats: string[]) {
     food,
     period,
     manualPeriod,
-    purchaseCount: data.analytics?.purchaseCount ?? ok.length,
+    purchaseCount:
+      server?.purchaseCount ?? data.analytics?.purchaseCount ?? ok.length,
     salesCount: data.analytics?.salesCount ?? salesInvoices.length,
     salesTotal,
     unclassifiedSales,

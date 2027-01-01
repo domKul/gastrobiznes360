@@ -12,6 +12,7 @@ x-runtime: &runtime
     GASTRO_HOSTS: ${GASTRO_HOSTS:-localhost,127.0.0.1}
     GASTRO_HTTPS: ${GASTRO_HTTPS:-0}
     GASTRO_KSEF_ENV: ${GASTRO_KSEF_ENV:-production}
+    GASTRO_MCP_ORIGIN: ${GASTRO_MCP_ORIGIN:-}
 services:
   db:
     image: postgres:17-alpine
@@ -34,7 +35,7 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:8765:8000"
-    command: sh -ec 'python manage.py migrate --noinput && python manage.py collectstatic --noinput && exec gunicorn --bind 0.0.0.0:8000 --workers 2 --timeout 120 backend.wsgi:application'
+    command: sh -ec 'python manage.py migrate --noinput && python manage.py collectstatic --noinput && exec gunicorn --bind 0.0.0.0:8000 --workers 2 --timeout 120 -k uvicorn_worker.UvicornWorker backend.asgi:application'
     healthcheck:
       test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/session',timeout=3)"]
       interval: 5s

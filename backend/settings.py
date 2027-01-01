@@ -1,6 +1,9 @@
 import os
 import secrets
 from pathlib import Path
+from urllib.parse import urlsplit
+
+from django.core.exceptions import ImproperlyConfigured
 
 ROOT = Path(__file__).resolve().parent.parent
 LOCAL = ROOT / ".local"
@@ -14,6 +17,7 @@ INSTALLED_APPS = [
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
+    "oauth2_provider",
     "backend",
 ]
 MIDDLEWARE = [
@@ -81,3 +85,43 @@ AUTH_PASSWORD_VALIDATORS = [
 
 if os.getenv("GASTRO_HTTPS") == "1":
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+GASTRO_MCP_ORIGIN = os.getenv("GASTRO_MCP_ORIGIN", "").rstrip("/")
+if GASTRO_MCP_ORIGIN:
+    mcp_origin = urlsplit(GASTRO_MCP_ORIGIN)
+    if (
+        not mcp_origin.hostname
+        or mcp_origin.username is not None
+        or mcp_origin.path
+        or mcp_origin.query
+        or mcp_origin.fragment
+        or (
+            mcp_origin.scheme != "https"
+            and not (
+                mcp_origin.scheme == "http"
+                and mcp_origin.hostname in {"localhost", "127.0.0.1", "::1"}
+            )
+        )
+    ):
+        raise ImproperlyConfigured("GASTRO_MCP_ORIGIN must be the HTTPS origin without a path.")
+
+OAUTH2_PROVIDER = {
+    "OIDC_ISS_ENDPOINT": GASTRO_MCP_ORIGIN + "/" if GASTRO_MCP_ORIGIN else "",
+    "SCOPES": {
+        "reports:read": "Odczyt podsumowań Food cost dla dostępnych restauracji",
+        "offline_access": "Odnawianie dostępu do raportów bez ponownego logowania",
+    },
+    "DEFAULT_SCOPES": ["reports:read"],
+    "REQUEST_APPROVAL_PROMPT": "force",
+    "ACCESS_TOKEN_EXPIRE_SECONDS": 3600,
+    "REFRESH_TOKEN_EXPIRE_SECONDS": 30 * 24 * 60 * 60,
+    "REFRESH_TOKEN_REUSE_PROTECTION": True,
+    "OAUTH2_GRANT_TYPES_SUPPORTED": ["authorization_code", "refresh_token"],
+    "OAUTH2_RESPONSE_TYPES_SUPPORTED": ["code"],
+    "COMPLIANT_BCP_RFC9700_PKCE_METHOD": True,
+    "COMPLIANT_BCP_RFC9700_IMPLICIT_GRANT": True,
+    "COMPLIANT_BCP_RFC9700_PASSWORD_GRANT": True,
+    "COMPLIANT_BCP_RFC9700_AUTHZ_RESPONSE_ISS": True,
+    "COMPLIANT_BCP_RFC9700_ACCESS_TOKEN_TRANSPORT": True,
+    "COMPLIANT_BCP_RFC9700_TOKEN_STORAGE": True,
+}
