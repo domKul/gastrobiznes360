@@ -39,7 +39,7 @@ function dates(p: Point) {
   return p.a === p.b ? showDate(p.a) : showDate(p.a) + " – " + showDate(p.b);
 }
 
-function Trend({ points }: Pick<Report, "points">) {
+function Trend({ points, monthly }: Pick<Report, "points" | "monthly">) {
   const [running, setRunning] = useState(true);
   const [cursor, setCursor] = useState<number | null>(null);
   const [pinned, pin] = useState<number | null>(null);
@@ -53,7 +53,7 @@ function Trend({ points }: Pick<Report, "points">) {
       })
     : points;
   const last = rows.length - 1;
-  const index = cursor ?? pinned ?? last;
+  const index = Math.min(cursor ?? pinned ?? last, last);
   const current = rows[index];
   const lines = running && last > 0;
   const x = (i: number) =>
@@ -93,9 +93,11 @@ function Trend({ points }: Pick<Report, "points">) {
             >
               {mode
                 ? "Narastająco"
-                : points[0].a === points[0].b
-                  ? "Dziennie"
-                  : "Przedziały"}
+                : monthly
+                  ? "Miesięcznie"
+                  : points[0].a === points[0].b
+                    ? "Dziennie"
+                    : "Przedziały"}
             </button>
           ))}
         </div>
@@ -351,10 +353,14 @@ export function Charts({
   report: Report;
   choose: (name: string) => void;
 }) {
-  const { points, categories, total } = report;
+  const { points, monthly, categories, total } = report;
   return (
     <div className="charts">
-      <Trend key={points[0].a + points[points.length - 1].b} points={points} />
+      <Trend
+        key={points[0].a + points[points.length - 1].b}
+        points={points}
+        monthly={monthly}
+      />
       <Breakdown categories={categories} total={total} choose={choose} />
     </div>
   );

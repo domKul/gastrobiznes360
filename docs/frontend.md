@@ -14,7 +14,7 @@ Po zalogowaniu otwiera się strona główna z motywem kuchni. Panel boczny ma ws
 ## Wygląd i interakcje
 
 - Przejście po poprawnym zalogowaniu używa animacji płomieni. Aplikacja uwzględnia systemowe ustawienie ograniczenia ruchu. Powiadomienia po operacjach znikają po około dwóch sekundach. Komunikaty wymagające działania pozostają przy formularzu lub dokumencie.
-- Wykresy w Food cost pokazują kwoty netto i etykiety serii. Przełącznik **Dziennie / Narastająco** zmienia sposób czytania zakupów w czasie. Szczegóły stanów magazynu można rozwinąć bez opuszczania raportu.
+- Wykresy w Food cost pokazują kwoty netto i etykiety serii. Krótsze okresy można odczytać dziennie lub narastająco, a okresy dłuższe niż 120 dni także według miesięcy. Szczegóły stanów magazynu można rozwinąć bez opuszczania raportu.
 - Stan importu jest pobierany z API. Aktywny widok sprawdza dane częściej podczas importu niż w spoczynku. Wybrany lokal i jego zakres raportu są zapamiętywane w przeglądarce. Odpowiedź dla poprzedniego widoku nie zastępuje danych aktualnego.
 - PDF korzysta z osobnego widoku drukowania i stylów wydruku. Aplikacja zapamiętuje zestaw danych podczas otwierania okna wydruku, żeby aktualizacja tła nie zmieniła raportu w tym momencie.
 
@@ -25,7 +25,7 @@ Po zalogowaniu otwiera się strona główna z motywem kuchni. Panel boczny ma ws
 | [page.tsx](../frontend/app/page.tsx) | Logowanie, stan aplikacji, zakres dat, import, podgląd dokumentów i formularze. |
 | [workspace.tsx](../frontend/app/workspace.tsx) | Panel nawigacji, restauracje, konto i strona główna. |
 | [data.ts](../frontend/app/data.ts), [charts.tsx](../frontend/app/charts.tsx), [food-costs.tsx](../frontend/app/food-costs.tsx) | Pobieranie danych, wyliczenia okresu, wykresy i objaśnienie kosztów. |
-| [purchase-products.ts](../frontend/app/purchase-products.ts), [purchase-product-list.tsx](../frontend/app/purchase-product-list.tsx) | Grupowanie produktów, wyliczanie cen jednostkowych i przejście do faktury. |
+| [reporting.py](../backend/reporting.py), [purchase-product-list.tsx](../frontend/app/purchase-product-list.tsx) | Sumowanie wydatków, filtrowanie i stronicowanie rejestru, grupowanie produktów i przejście do faktury. |
 | [recipes.tsx](../frontend/app/recipes.tsx), [ksef.tsx](../frontend/app/ksef.tsx) | Biblioteka receptur i konfiguracja KSeF. |
 | [print-report.tsx](../frontend/app/print-report.tsx) | Trzy warianty wydruku i metadane raportu. |
 

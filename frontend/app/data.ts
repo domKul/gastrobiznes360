@@ -40,6 +40,7 @@ export type Invoice = {
   status: string;
   reason: string;
   batch: string;
+  categoryValue?: number;
   info: {
     inventory?: StockPreview;
     dailySales?: { date: string; value: number }[];
@@ -75,6 +76,37 @@ export type Invoice = {
 export type Report = {
   docs: Invoice[];
   periods: { start: string; end: string; values: Record<string, number> }[];
+  analytics?: {
+    purchaseCount: number;
+    salesCount: number;
+    salesTotal: number | null;
+    unclassifiedSales: number;
+    invoiceFoodSales: number | null;
+    posSales: number;
+    posDays: number;
+    categories: Record<string, number>;
+    monthly: boolean;
+    daily: { date: string; value: number; food: number }[];
+  };
+  metadata?: {
+    latest: string | null;
+    lastPurchase: string | null;
+    purchaseCount: number;
+    months: string[];
+    issues: number;
+    allIssues: number;
+    running: number;
+    periodPending: number;
+    batch: string | null;
+    revision: string;
+  };
+};
+export type RegistryPage = {
+  docs: Invoice[];
+  total: number;
+  selectable: number;
+  categoryTotal: number;
+  pageSize: number;
 };
 export type Span = { start: string; end: string };
 export const empty: Report = { docs: [], periods: [] };
@@ -214,15 +246,18 @@ export function summary(data: Report, range: Span, cats: string[]) {
     (d) => d.status === "ok" && d.info.direction === "sale",
   );
   const salesLines = salesInvoices.flatMap((d) => d.info.lines ?? []);
-  const salesTotal = salesInvoices.length
-    ? salesInvoices.reduce((sum, d) => sum + (d.info.total ?? 0), 0)
-    : undefined;
-  const unclassifiedSales = salesLines.filter(
-    (line) => !cats.includes(line.category),
-  ).length;
+  const salesTotal = data.analytics
+    ? (data.analytics.salesTotal ?? undefined)
+    : salesInvoices.length
+      ? salesInvoices.reduce((sum, d) => sum + (d.info.total ?? 0), 0)
+      : undefined;
+  const unclassifiedSales =
+    data.analytics?.unclassifiedSales ??
+    salesLines.filter((line) => !cats.includes(line.category)).length;
   const foodSales = salesLines.filter((line) => line.category === "Żywność");
-  const autoSales =
-    unclassifiedSales === 0 && foodSales.length
+  const autoSales = data.analytics
+    ? (data.analytics.invoiceFoodSales ?? undefined)
+    : unclassifiedSales === 0 && foodSales.length
       ? foodSales.reduce((sum, line) => sum + line.value, 0)
       : undefined;
   const salesByDay = new Map<string, { id: number; value: number }>();
@@ -235,12 +270,11 @@ export function summary(data: Report, range: Span, cats: string[]) {
       }
     }
   }
-  const posDays = salesByDay.size;
+  const posDays = data.analytics?.posDays ?? salesByDay.size;
   if (posDays > 0)
-    period.sales = [...salesByDay.values()].reduce(
-      (sum, day) => sum + day.value,
-      0,
-    );
+    period.sales =
+      data.analytics?.posSales ??
+      [...salesByDay.values()].reduce((sum, day) => sum + day.value, 0);
   else if (period.sales === undefined && autoSales !== undefined)
     period.sales = autoSales;
   const salesSource =
@@ -261,9 +295,11 @@ export function summary(data: Report, range: Span, cats: string[]) {
   const categories = cats.map((name, i) => ({
     name,
     color: colors[i],
-    value: lines
-      .filter((l) => l.category === name)
-      .reduce((s, l) => s + l.value, 0),
+    value: data.analytics
+      ? (data.analytics.categories[name] ?? 0)
+      : lines
+          .filter((l) => l.category === name)
+          .reduce((s, l) => s + l.value, 0),
   }));
   const total = categories.reduce((s, c) => s + c.value, 0),
     food = categories.find(({ name }) => name === FOOD_CATEGORY)?.value || 0;
@@ -276,23 +312,58 @@ export function summary(data: Report, range: Span, cats: string[]) {
       : null;
   const days = Math.round((Date.parse(end) - Date.parse(start)) / 86400000) + 1;
   const step = Math.max(1, Math.ceil(days / 31));
-  const points = Array.from({ length: Math.ceil(days / step) }, (_, i) => {
-    const day = (n: number) =>
-      new Date(Date.parse(start) + n * 86400000).toISOString().slice(0, 10);
-    const a = day(i * step),
-      b = day(Math.min(days - 1, i * step + step - 1));
-    return { a, b, value: 0, food: 0 };
-  });
-  for (const { info } of ok) {
-    const index = Math.floor(
-      (Date.parse(info.date!) - Date.parse(start)) / (step * 86400000),
-    );
+  const day = (offset: number) =>
+    new Date(Date.parse(start) + offset * 86400000).toISOString().slice(0, 10);
+  const monthly = !!data.analytics?.monthly;
+  const monthIndex = (date: string) =>
+    Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7)) - 1;
+  const points = monthly
+    ? Array.from(
+        { length: monthIndex(end) - monthIndex(start) + 1 },
+        (_, i) => {
+          const firstMonth = monthIndex(start) + i;
+          const first = new Date(
+            Date.UTC(Math.floor(firstMonth / 12), firstMonth % 12, 1),
+          )
+            .toISOString()
+            .slice(0, 10);
+          const last = new Date(
+            Date.UTC(Math.floor(firstMonth / 12), (firstMonth % 12) + 1, 0),
+          )
+            .toISOString()
+            .slice(0, 10);
+          return {
+            a: i === 0 ? start : first,
+            b: last < end ? last : end,
+            value: 0,
+            food: 0,
+          };
+        },
+      )
+    : Array.from({ length: Math.ceil(days / step) }, (_, i) => ({
+        a: day(i * step),
+        b: day(Math.min(days - 1, (i + 1) * step - 1)),
+        value: 0,
+        food: 0,
+      }));
+  const daily =
+    data.analytics?.daily ??
+    ok.map(({ info }) => ({
+      date: info.date,
+      value: info.total ?? 0,
+      food: (info.lines ?? []).reduce(
+        (sum, line) => sum + (line.category === FOOD_CATEGORY ? line.value : 0),
+        0,
+      ),
+    }));
+  for (const { date, value, food } of daily) {
+    const index = monthly
+      ? monthIndex(date!) - monthIndex(start)
+      : Math.floor((Date.parse(date!) - Date.parse(start)) / 86400000 / step);
     const point = points[index];
     if (!point) continue;
-    point.value += info.total ?? 0;
-    for (const line of info.lines || []) {
-      if (line.category === "Żywność") point.food += line.value;
-    }
+    point.value += value;
+    point.food += food;
   }
   return {
     categories: categories
@@ -301,11 +372,13 @@ export function summary(data: Report, range: Span, cats: string[]) {
     visible,
     ok,
     points,
+    monthly,
     total,
     food,
     period,
     manualPeriod,
-    salesInvoices,
+    purchaseCount: data.analytics?.purchaseCount ?? ok.length,
+    salesCount: data.analytics?.salesCount ?? salesInvoices.length,
     salesTotal,
     unclassifiedSales,
     salesSource,

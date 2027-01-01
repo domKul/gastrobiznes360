@@ -15,7 +15,6 @@ import {
   X,
   Upload,
   Trash2,
-  ChevronUp,
   ChartNoAxesCombined,
   ReceiptText,
   BookOpen,
@@ -25,6 +24,7 @@ import {
   Invoice,
   Place,
   Report,
+  RegistryPage,
   Span,
   api,
   empty,
@@ -146,8 +146,14 @@ export default function App() {
     [loading, load] = useState(true);
   const [recipePlace, setRecipePlace] = useState<number | null>(null);
   const [allPeriods, showAllPeriods] = useState(false);
-  const [more, expand] = useState(false),
-    [busy, lock] = useState(false);
+  const [offsetRows, setOffsetRows] = useState(0);
+  const [registry, setRegistry] = useState<{
+    key: string;
+    result: RegistryPage;
+  }>();
+  const [selectedDocument, setSelectedDocument] = useState<Invoice>();
+  const [printedDocs, setPrintedDocs] = useState<Invoice[]>([]);
+  const [busy, lock] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [usedSelectAll, setUsedSelectAll] = useState(false);
@@ -160,6 +166,8 @@ export default function App() {
   const [printMode, setPrintMode] = useState<PrintMode>();
   const input = useRef<HTMLInputElement>(null),
     seq = useRef(0),
+    lastDashboardKey = useRef(""),
+    requestedRefresh = useRef(0),
     printing = useRef(false),
     previousPrintTitle = useRef<string | undefined>(undefined),
     manual = useRef(false),
@@ -168,7 +176,43 @@ export default function App() {
     announcedBatch = useRef("");
   const current = places.find((p) => p.id === place);
   const r = summary(data, span, cats);
-  const doc = data.docs.find((d) => d.id === item);
+  const doc = selectedDocument?.id === item ? selectedDocument : undefined;
+  const documentScreen =
+    screen !== "start" && screen !== "recipes" && screen !== "settings";
+  const allRegistry = screen === "docs" && allPeriods;
+  const dashboardParams = new URLSearchParams({
+    place: String(place),
+    start: span.start,
+    end: span.end,
+  });
+  const registryParams = new URLSearchParams({
+    ...Object.fromEntries(dashboardParams),
+    mode: screen,
+    type: documentType,
+    category,
+    query,
+    all: allRegistry ? "1" : "0",
+    offset: String(offsetRows),
+  });
+  const registryKey = registryParams.toString();
+  const dashboardKey = dashboardParams.toString() + "|" + batch;
+  const currentRegistry =
+    registry?.key === registryKey ? registry.result : undefined;
+  const request = useRef({
+    place,
+    dashboardParams,
+    registryKey,
+    documentScreen,
+    batch,
+  });
+  request.current = {
+    place,
+    dashboardParams,
+    registryKey,
+    documentScreen,
+    batch,
+  };
+
   const run = async (fn: () => Promise<void>) => {
     message("");
     try {
@@ -192,11 +236,12 @@ export default function App() {
     filterType("all");
     showAllPeriods(false);
     search("");
-    expand(false);
+    setOffsetRows(0);
     window.scrollTo(0, 0);
   }
   function close() {
     open("");
+    pick(0);
     message("");
   }
   function preparePrintTitle() {
@@ -209,45 +254,93 @@ export default function App() {
     previousPrintTitle.current = document.title;
     document.title = title;
   }
-  function exportPdf(mode: PrintMode) {
-    close();
+  async function exportPdf(mode: PrintMode) {
+    const id = place;
+    const key = registryKey;
+    let started = false;
     printing.current = true;
-    setPrintMode(mode);
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
-        preparePrintTitle();
-        window.print();
-      }),
-    );
+    lock(true);
+    await run(async () => {
+      let documents: Invoice[] = [];
+      if (mode !== "summary") {
+        const params = new URLSearchParams(
+          screen === "home" ? dashboardParams : registryParams,
+        );
+        if (screen === "home") params.set("mode", "print");
+        params.set("export", "1");
+        const result = await api("documents?" + params);
+        if (request.current.place !== id || request.current.registryKey !== key)
+          return;
+        documents = result.docs;
+      }
+      close();
+      setPrintedDocs(documents);
+      setPrintMode(mode);
+      started = true;
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          preparePrintTitle();
+          window.print();
+        }),
+      );
+    }).finally(() => {
+      if (!started) printing.current = false;
+      lock(false);
+    });
   }
-  async function refresh(id: number) {
+  async function refresh(id: number, includeDashboard = true) {
+    const active = request.current;
+    if (active.place !== id || !active.documentScreen) return;
     const number = ++seq.current;
-    const resp: Report = await api("report?place=" + id);
-    if (seq.current !== number || printing.current) return;
-    if (!manual.current) {
-      const latest = resp.docs
-        .filter((d) => d.status === "ok")
-        .map((d) => d.info.date || "")
-        .sort()
-        .at(-1);
+    const params = new URLSearchParams(active.dashboardParams);
+    if (!manual.current) params.set("initial", "1");
+    if (active.batch) params.set("batch", active.batch);
+    requestedRefresh.current = number;
+    const [resp, rows]: [Report | undefined, RegistryPage] = await Promise.all([
+      includeDashboard ? api("report?" + params) : Promise.resolve(undefined),
+      api("documents?" + active.registryKey),
+    ]).finally(() => {
+      if (requestedRefresh.current === number) requestedRefresh.current = 0;
+    });
+    if (
+      seq.current !== number ||
+      printing.current ||
+      request.current.registryKey !== active.registryKey
+    )
+      return;
+    if (resp && !manual.current) {
       const latestStock = resp.docs
         .filter((d) => d.status === "inventory" && d.info.stockAssignment)
         .map((d) => d.info.stockAssignment!)
         .sort((a, b) => b.end.localeCompare(a.end))[0];
-      const latestPos = resp.docs
-        .filter((d) => d.status === "sales_report")
-        .map((d) => d.info.dailySales?.at(-1)?.date ?? "")
-        .sort()
-        .at(-1);
-      const latestDate = latest || latestPos;
-      if (latestDate) dates(month(new Date(latestDate + "T12:00")));
-      else if (latestStock)
-        dates({ start: latestStock.start, end: latestStock.end });
-      manual.current = !!(latestDate || latestStock);
+      const latest = resp.metadata?.latest;
+      const suggested = latest
+        ? month(new Date(latest + "T12:00"))
+        : latestStock;
+      if (suggested) {
+        manual.current = true;
+        if (
+          suggested.start !== params.get("start") ||
+          suggested.end !== params.get("end")
+        ) {
+          dates({ start: suggested.start, end: suggested.end });
+          return;
+        }
+      }
     }
-    setData(resp);
+    if (resp) {
+      lastDashboardKey.current =
+        active.dashboardParams.toString() + "|" + active.batch;
+      setData(resp);
+    }
+    setRegistry({ key: active.registryKey, result: rows });
     online(true);
     load(false);
+  }
+  function showDocument(id: number, target = "doc") {
+    setSelectedDocument(undefined);
+    pick(id);
+    open(target);
   }
   function navigate(id: number, destination: Destination) {
     if (sending && id !== place) return;
@@ -261,7 +354,6 @@ export default function App() {
     const target = destination === "upload" ? "home" : destination;
     if (id === place) {
       go(target);
-      if (id && target !== "start") refresh(id).catch(() => online(false));
     } else {
       choose(id, target);
     }
@@ -294,6 +386,8 @@ export default function App() {
     manual.current = !!savedSpan;
     load(true);
     setData(empty);
+    setRegistry(undefined);
+    lastDashboardKey.current = "";
     select(id);
     dates(savedSpan ?? month(new Date()));
     go(target);
@@ -302,10 +396,6 @@ export default function App() {
     close();
     if (id) {
       localStorage.setItem("place", String(id));
-      refresh(id).catch((e) => {
-        online(false);
-        message(e.message);
-      });
     }
   }
   async function init(id?: number) {
@@ -361,6 +451,8 @@ export default function App() {
     if (user.logged) await init();
     else {
       seq.current++;
+      setRegistry(undefined);
+      lastDashboardKey.current = "";
       select(0);
       setData(empty);
       setPlaces([]);
@@ -385,6 +477,7 @@ export default function App() {
           previousPrintTitle.current = undefined;
         }
         setPrintMode(undefined);
+        setPrintedDocs([]);
       };
     window.addEventListener("beforeprint", before);
     window.addEventListener("afterprint", after);
@@ -393,8 +486,8 @@ export default function App() {
       window.removeEventListener("afterprint", after);
     };
   }, []);
-  const running = data.docs.filter(pending).length;
-  const selectedBatch = batch || data.docs.find(pending)?.batch;
+  const running = data.metadata?.running ?? 0;
+  const selectedBatch = batch || data.metadata?.batch;
   const jobs = selectedBatch
     ? data.docs.filter((d) => d.batch === selectedBatch)
     : [];
@@ -411,16 +504,33 @@ export default function App() {
     }
   }, [batch, done, jobs.length]);
   useEffect(() => {
-    if (!place) return;
+    if (!place || !documentScreen) return;
+    const timer = setTimeout(
+      () => {
+        refresh(place, lastDashboardKey.current !== dashboardKey).catch((e) => {
+          online(false);
+          load(false);
+          message(e.message);
+        });
+      },
+      query ? 200 : 0,
+    );
+    return () => {
+      clearTimeout(timer);
+      seq.current++;
+    };
+  }, [registryKey, batch]);
+  useEffect(() => {
+    if (!place || !documentScreen) return;
     const timer = setInterval(
       () => {
-        if (!printing.current && !document.hidden)
+        if (!printing.current && !document.hidden && !requestedRefresh.current)
           refresh(place).catch(() => online(false));
       },
       running || loading ? 1200 : 8000,
     );
     return () => clearInterval(timer);
-  }, [place, !!running, loading]);
+  }, [place, documentScreen, !!running, loading]);
   useEffect(() => {
     if (!batch || modal || screen === "recipes" || screen === "settings")
       return;
@@ -433,10 +543,29 @@ export default function App() {
     );
     if (next) {
       promptedStock.current.add(next.id);
-      pick(next.id);
-      open("stockPeriod");
+      showDocument(next.id, "stockPeriod");
     }
   }, [batch, modal, data.docs, screen]);
+  useEffect(() => {
+    if (!item || (modal !== "doc" && modal !== "stockPeriod")) return;
+    let active = true;
+    api(
+      "document?" +
+        new URLSearchParams({ place: String(place), id: String(item) }),
+    )
+      .then((result) => {
+        if (active) setSelectedDocument(result);
+      })
+      .catch((e) => {
+        if (active) {
+          close();
+          message(e.message);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [place, item, modal, data.metadata?.revision]);
   const submit =
     (fn: (f: FormData) => Promise<void>) => (e: FormEvent<HTMLFormElement>) => {
       e.preventDefault();
@@ -561,28 +690,22 @@ export default function App() {
         {loginMotion === "flame" && <LoginFlames />}
       </div>
     );
-  const issues = data.docs.filter(issue);
+  const issueCount = data.metadata?.allIssues ?? 0;
   const count = (s: string) => jobs.filter((d) => d.status === s).length;
   const batchDates = jobs
     .flatMap((d) => (d.info.date ? [d.info.date] : []))
     .sort();
   const outsidePeriod = jobs.filter(
-    (d) => d.status === "ok" && !r.visible.includes(d),
+    (d) =>
+      d.status === "ok" &&
+      d.info.date &&
+      (d.info.date < span.start || d.info.date > span.end),
   );
   const otherStocks = data.docs.filter(
     (d) =>
       d.status === "inventory" && !r.stocks.some((stock) => stock.id === d.id),
   );
-  const lastPurchase = data.docs
-    .filter(
-      (d) =>
-        d.status === "ok" &&
-        d.info.direction !== "sale" &&
-        d.info.direction !== "unknown",
-    )
-    .map((d) => d.info.date || "")
-    .sort()
-    .at(-1);
+  const lastPurchase = data.metadata?.lastPurchase;
   const stockRanges = [
     ...new Map(
       data.docs.flatMap((d) => {
@@ -593,76 +716,51 @@ export default function App() {
       }),
     ).values(),
   ].sort((a, b) => b.end.localeCompare(a.end));
-  const allRegistry = screen === "docs" && allPeriods;
   const missingSales = r.period.sales === undefined;
   const partialPos = r.salesSource === "pos" && r.posDays < r.periodDays;
+  const partial = data.metadata?.issues ?? 0;
   const incomplete =
     (!allRegistry &&
       (r.stockIncomplete ||
         (r.unclassifiedSales > 0 && !r.salesSource) ||
         partialPos)) ||
-    (allRegistry ? data.docs : r.visible).some((d) => pending(d) || issue(d));
-  const list = (
-    screen === "home"
-      ? r.ok
-      : screen === "review"
-        ? issues
-        : allRegistry
-          ? data.docs
-          : r.visible
-  )
-    .filter((d) => {
-      const inventory = !!d.info.inventory;
-      const pos = !!d.info.dailySales;
-      if (screen === "docs" && documentType !== "all") {
-        if (
-          documentType === "inventory"
-            ? !inventory
-            : documentType === "pos"
-              ? !pos
-              : inventory || pos
-        )
-          return false;
-      }
-      if (
-        screen === "docs" &&
-        (documentType === "sale" || documentType === "purchase") &&
-        d.info.direction !== documentType
-      )
-        return false;
-      if (category && !d.info.lines?.some((l) => l.category === category))
-        return false;
-      return [
-        d.name,
-        d.info.number,
-        d.info.seller,
-        ...(d.info.lines || []).map((l) => l.name),
-      ]
-        .join(" ")
-        .toLowerCase()
-        .includes(query.trim().toLowerCase());
-    })
-    .sort((a, b) => (b.info.date || "").localeCompare(a.info.date || ""));
-  const selectable = list
-    .filter((d) => d.status !== "reading")
-    .map((d) => d.id);
-  const selected = selectable.filter((id) => selectedIds.includes(id));
+    Boolean(
+      allRegistry
+        ? issueCount || running
+        : partial || data.metadata?.periodPending,
+    );
+  const list = currentRegistry?.docs ?? [];
+  const registryCount = currentRegistry?.total ?? 0;
+  const selectableCount = currentRegistry?.selectable ?? 0;
+  const pageSize = currentRegistry?.pageSize ?? 40;
+  const selected = selectedIds;
   function startDeleting(id?: number) {
     setDeleting(true);
-    expand(true);
     setSelectedIds(id === undefined ? [] : [id]);
     setUsedSelectAll(false);
+  }
+  async function selectAllDocuments() {
+    lock(true);
+    await run(async () => {
+      const params = new URLSearchParams(registryParams);
+      params.set("ids", "1");
+      const result = await api("documents?" + params);
+      if (request.current.registryKey !== registryKey) return;
+      setSelectedIds(result.ids);
+      setUsedSelectAll(true);
+    }).finally(() => lock(false));
   }
   function reviewDeletion() {
     setDeletion({
       ids: selected,
-      confirmAll: usedSelectAll || selected.length === selectable.length,
+      confirmAll: usedSelectAll || selected.length === selectableCount,
     });
     setConfirmAll(false);
     open("delete");
   }
   const range = (s: Span) => {
     showAllPeriods(false);
+    setOffsetRows(0);
     setSelectedIds([]);
     setUsedSelectAll(false);
     manual.current = true;
@@ -671,20 +769,13 @@ export default function App() {
         "report-span:" + place,
         JSON.stringify({ start: s.start, end: s.end }),
       );
+    if (s.start !== span.start || s.end !== span.end) load(true);
     dates(s);
     close();
   };
   const offset = (n: number) =>
     range(month(new Date(span.start + "T12:00"), n));
-  const fileCount = data.docs.filter(
-    (d) =>
-      d.status === "ok" &&
-      d.info.direction !== "sale" &&
-      d.info.direction !== "unknown",
-  ).length;
-  const partial = r.visible.filter(issue).length;
-  const documentScreen =
-    screen !== "start" && screen !== "recipes" && screen !== "settings";
+  const fileCount = data.metadata?.purchaseCount ?? 0;
   const title =
     screen === "home"
       ? "Food cost"
@@ -729,7 +820,7 @@ export default function App() {
         current={current}
         globalRecipes={screen === "recipes" && recipePlace === null}
         screen={screen}
-        issues={issues.length}
+        issues={issueCount}
         sending={sending}
         select={navigate}
         create={canCreate ? () => open("new") : undefined}
@@ -805,6 +896,11 @@ export default function App() {
                     </div>
                     <button
                       className="outline"
+                      disabled={
+                        busy ||
+                        loading ||
+                        (screen === "docs" && !currentRegistry)
+                      }
                       onClick={() =>
                         screen === "home" ? open("pdf") : exportPdf("register")
                       }
@@ -893,8 +989,7 @@ export default function App() {
                           <li key={d.id}>
                             <button
                               onClick={() => {
-                                pick(d.id);
-                                open("doc");
+                                showDocument(d.id);
                               }}
                             >
                               {d.info.number || d.name}
@@ -914,8 +1009,7 @@ export default function App() {
                       type="button"
                       key={d.id}
                       onClick={() => {
-                        pick(d.id);
-                        open("stockPeriod");
+                        showDocument(d.id, "stockPeriod");
                       }}
                     >
                       Rozlicz inwenturę · {d.name}
@@ -944,7 +1038,7 @@ export default function App() {
                         {money(r.total).replace(" zł", "")} <small>zł</small>
                       </div>
                       <div className="tags">
-                        <span>Rozliczone faktury · {r.ok.length}</span>
+                        <span>Rozliczone faktury · {r.purchaseCount}</span>
                         {incomplete && (
                           <button
                             onClick={() =>
@@ -1040,7 +1134,7 @@ export default function App() {
                       Dane okresu
                     </button>
                   </div>
-                  {!r.ok.length ? (
+                  {!r.purchaseCount ? (
                     <div className="box empty">
                       <h2>Brak rozliczonych faktur w tym okresie</h2>
                       <p>
@@ -1077,8 +1171,8 @@ export default function App() {
                     <h2>Kompletność rozliczenia</h2>
                     <p>
                       Sprzedaż netto z faktur:{" "}
-                      <strong>{money(r.salesTotal)}</strong> ·{" "}
-                      {r.salesInvoices.length} dokumentów.
+                      <strong>{money(r.salesTotal)}</strong> · {r.salesCount}{" "}
+                      dokumentów.
                     </p>
                     <ul>
                       {(r.period.opening === undefined ||
@@ -1142,7 +1236,7 @@ export default function App() {
                     >
                       Dodaj raport POS
                     </button>
-                    {!!r.salesInvoices.length && (
+                    {!!r.salesCount && (
                       <button
                         className="outline"
                         type="button"
@@ -1196,8 +1290,7 @@ export default function App() {
                                       type="button"
                                       className="outline"
                                       onClick={() => {
-                                        pick(stock.id);
-                                        open("stockPeriod");
+                                        showDocument(stock.id, "stockPeriod");
                                       }}
                                     >
                                       Przypisz do okresu
@@ -1242,12 +1335,12 @@ export default function App() {
                     <p className="caption">
                       {screen === "review"
                         ? "Wyłączone z obliczeń do wyjaśnienia"
-                        : list.length +
+                        : registryCount +
                           " dokumentów" +
                           (allRegistry
                             ? " · wszystkie okresy"
                             : " · " +
-                              (fileCount - r.ok.length) +
+                              (fileCount - r.purchaseCount) +
                               " rozliczonych poza okresem")}
                     </p>
                   </div>
@@ -1264,6 +1357,7 @@ export default function App() {
                           value={query}
                           onChange={(e) => {
                             search(e.target.value);
+                            setOffsetRows(0);
                             setSelectedIds([]);
                             setUsedSelectAll(false);
                           }}
@@ -1276,6 +1370,7 @@ export default function App() {
                             checked={allPeriods}
                             onChange={(e) => {
                               showAllPeriods(e.target.checked);
+                              setOffsetRows(0);
                               setSelectedIds([]);
                               setUsedSelectAll(false);
                             }}
@@ -1289,6 +1384,7 @@ export default function App() {
                           value={documentType}
                           onChange={(e) => {
                             filterType(e.target.value);
+                            setOffsetRows(0);
                             if (
                               e.target.value === "inventory" ||
                               e.target.value === "pos"
@@ -1316,6 +1412,7 @@ export default function App() {
                         value={category}
                         onChange={(e) => {
                           filter(e.target.value);
+                          setOffsetRows(0);
                           setSelectedIds([]);
                           setUsedSelectAll(false);
                         }}
@@ -1336,13 +1433,10 @@ export default function App() {
                       <>
                         <button
                           className="outline"
-                          disabled={!selectable.length}
-                          onClick={() => {
-                            setSelectedIds(selectable);
-                            setUsedSelectAll(true);
-                          }}
+                          disabled={!selectableCount || busy}
+                          onClick={selectAllDocuments}
                         >
-                          Zaznacz wszystko ({selectable.length})
+                          Zaznacz wszystko ({selectableCount})
                         </button>
                         <button
                           className="outline"
@@ -1391,24 +1485,15 @@ export default function App() {
                     <PurchaseProductList
                       key={category}
                       category={category}
-                      invoices={list}
-                      query={query}
-                      openInvoice={(id) => {
-                        pick(id);
-                        open("doc");
-                      }}
+                      params={registryKey}
+                      revision={data.metadata?.revision}
+                      openInvoice={showDocument}
                     />
                   )}
                 {category && (
                   <p>
                     Rozliczone pozycje · {categoryLabel(category)} ·{" "}
-                    {money(
-                      list
-                        .filter((d) => d.status === "ok")
-                        .flatMap((d) => d.info.lines || [])
-                        .filter((l) => l.category === category)
-                        .reduce((s, l) => s + l.value, 0),
-                    )}
+                    {money(currentRegistry?.categoryTotal)}
                   </p>
                 )}
                 <div className="scroll">
@@ -1425,18 +1510,12 @@ export default function App() {
                       </tr>
                     </thead>
                     <tbody>
-                      {list.map((d, i) => (
+                      {list.map((d) => (
                         <tr
-                          className={
-                            i >= (screen === "home" ? 5 : 40) && !more
-                              ? "extra"
-                              : ""
-                          }
                           key={d.id}
                           onClick={() => {
                             if (deleting) return;
-                            pick(d.id);
-                            open("doc");
+                            showDocument(d.id);
                           }}
                         >
                           {deleting && (
@@ -1490,9 +1569,7 @@ export default function App() {
                           <td>
                             {money(
                               category
-                                ? d.info.lines
-                                    ?.filter((l) => l.category === category)
-                                    .reduce((s, l) => s + l.value, 0)
+                                ? d.categoryValue
                                 : (d.info.stockTotals?.total ?? d.info.total),
                             )}
                           </td>
@@ -1501,7 +1578,8 @@ export default function App() {
                     </tbody>
                   </table>
                 </div>
-                {!list.length && (
+                {!currentRegistry && <p>Ładowanie dokumentów…</p>}
+                {currentRegistry && !list.length && (
                   <p>
                     {screen === "review"
                       ? "Brak dokumentów do sprawdzenia."
@@ -1510,12 +1588,35 @@ export default function App() {
                         : "Brak pasujących dokumentów."}
                   </p>
                 )}
-                {screen !== "home" && list.length > 40 && (
-                  <button className="more" onClick={() => expand(!more)}>
-                    {more ? "Zwiń" : "Pokaż pozostałe " + (list.length - 40)}
-                    {more ? <ChevronUp /> : <ChevronDown />}
-                  </button>
-                )}
+                {screen !== "home" &&
+                  currentRegistry &&
+                  (registryCount > pageSize || offsetRows > 0) && (
+                    <div className="actions document-actions">
+                      <button
+                        className="outline"
+                        type="button"
+                        disabled={!offsetRows}
+                        onClick={() =>
+                          setOffsetRows(Math.max(0, offsetRows - pageSize))
+                        }
+                      >
+                        <ChevronLeft size={16} /> Poprzednia
+                      </button>
+                      <span>
+                        {offsetRows + 1}–
+                        {Math.min(offsetRows + pageSize, registryCount)} z{" "}
+                        {registryCount}
+                      </span>
+                      <button
+                        className="outline"
+                        type="button"
+                        disabled={offsetRows + pageSize >= registryCount}
+                        onClick={() => setOffsetRows(offsetRows + pageSize)}
+                      >
+                        Następna <ChevronRight size={16} />
+                      </button>
+                    </div>
+                  )}
               </section>
             </>
           )}
@@ -1531,15 +1632,7 @@ export default function App() {
           span={span}
           allPeriods={allRegistry || screen === "review"}
           report={r}
-          documents={
-            screen === "home"
-              ? r.visible
-                  .slice()
-                  .sort((a, b) =>
-                    (a.info.date || "").localeCompare(b.info.date || ""),
-                  )
-              : list
-          }
+          documents={printMode ? printedDocs : list}
           category={category}
           filter={[
             category && categoryLabel(category),
@@ -1676,6 +1769,7 @@ export default function App() {
               await api("delete", f);
               setDeleting(false);
               setSelectedIds([]);
+              setOffsetRows(0);
               close();
               await refresh(place);
               notify(
@@ -1719,14 +1813,23 @@ export default function App() {
           <p>
             {current?.name} · {showDate(span.start)} – {showDate(span.end)}
           </p>
-          <button className="primary" onClick={() => exportPdf("summary")}>
+          <button
+            className="primary"
+            disabled={busy}
+            onClick={() => exportPdf("summary")}
+          >
             <ChartNoAxesCombined />
             Podsumowanie wydatków
           </button>
-          <button className="outline" onClick={() => exportPdf("details")}>
+          <button
+            className="outline"
+            disabled={busy}
+            onClick={() => exportPdf("details")}
+          >
             <FileText />
             Pełny raport z pozycjami faktur
           </button>
+          {error}
           <p>
             W oknie drukowania wybierz „Zapisz jako PDF”.{" "}
             {incomplete ? "Raport będzie oznaczony jako częściowy." : ""}
@@ -1869,23 +1972,21 @@ export default function App() {
           )}
           <p>Miesiące z fakturami</p>
           <div className="actions">
-            {Array.from(
-              new Set(
-                data.docs.map((d) => d.info.date?.slice(0, 7)).filter(Boolean),
-              ),
-            )
-              .sort()
-              .reverse()
-              .map((v) => (
-                <button
-                  key={v}
-                  className="outline"
-                  onClick={() => range(month(new Date(v + "-01T12:00")))}
-                >
-                  {v}
-                </button>
-              ))}
+            {(data.metadata?.months ?? []).map((v) => (
+              <button
+                key={v}
+                className="outline"
+                onClick={() => range(month(new Date(v + "-01T12:00")))}
+              >
+                {v}
+              </button>
+            ))}
           </div>
+        </Modal>
+      )}
+      {(modal === "stockPeriod" || modal === "doc") && !doc && (
+        <Modal title="Ładowanie dokumentu…" close={close}>
+          <p>Proszę czekać.</p>
         </Modal>
       )}
       {modal === "stockPeriod" && doc?.info.stockTotals && (

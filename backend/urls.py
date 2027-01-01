@@ -24,13 +24,14 @@ from django.views.static import serve
 from .admin import admin_site
 from .audit import delete_documents, record
 from .categories import CATEGORIES, invoice_direction, rule_key
-from .inventory import inventory_preview, inventory_totals
+from .inventory import inventory_preview
 from .jobs import enqueue, post_document
 from .ksef_views import ksef_api
 from .models import AuditEvent, Invoice, Period, Restaurant
 from .parser import Invalid, cents, finalize
 from .photo_invoice import is_photo, photo_preview, reviewed_photo
 from .recipe_views import recipe_api, recipe_photo
+from .reporting import dashboard, get_document, registry
 from .roles import role_of
 
 Action = AuditEvent.Action
@@ -184,29 +185,13 @@ def api(req, action):
         return error("Wybierz restaurację.")
     place = get_object_or_404(places, pk=p["place"])
     q = Invoice.objects.filter(restaurant=place)
-    if action == "report" and req.method == "GET":
-        docs = list(
-            q.order_by("-id").values("id", "name", "info", "status", "reason", "batch")
-        )
-        for doc in docs:
-            if "inventory" in doc["info"]:
-                doc["info"]["stockTotals"] = inventory_totals(doc["info"]["inventory"])
-            elif doc["info"].get("lines"):
-                info = doc["info"]
-                info["direction"] = info.get("direction") or invoice_direction(
-                    info, place.nip
-                )
-                if info["direction"] == "sale":
-                    info.pop("buyerMismatch", None)
-                if info["direction"] == "unknown" and doc["status"] == "ok":
-                    doc["status"] = "review"
-                    doc["reason"] = (
-                        "Wybierz zakup lub sprzedaż, aby uwzględnić dokument w raporcie."
-                    )
-        periods = list(
-            Period.objects.filter(restaurant=place).values("start", "end", "values")
-        )
-        return JsonResponse({"docs": docs, "periods": periods})
+    if req.method == "GET":
+        if action == "report":
+            return dashboard(q, place, p)
+        if action == "documents":
+            return registry(q, place, p)
+        if action == "document":
+            return get_document(q, place, p)
     if req.method == "GET" and action == "source":
         doc = get_object_or_404(q, pk=p.get("id"))
         return FileResponse(
