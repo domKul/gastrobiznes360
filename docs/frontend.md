@@ -6,6 +6,8 @@
 
 Po zalogowaniu otwiera się strona główna z motywem kuchni. Panel boczny ma wspólną bibliotekę **Receptury** nad listą restauracji. Pod logo widać imię i nazwisko zalogowanej osoby. Jeśli profil jest pusty, pojawia się login.
 
+Pod animacją znajdziesz skróty do porównania okresów, Food costu i biblioteki receptur. Porównanie i Food cost otwierają dane wskazanej restauracji.
+
 - **Restauracja.** Strzałka rozwija lub zwija wszystkie opcje lokalu. Zębatka obok strzałki prowadzi do ustawień KSeF dla ról administracyjnych.
 - **Food cost.** Kliknięcie nazwy otwiera raport. Strzałka obok rozwija lub zwija **Faktury**, **Do sprawdzenia** i **Dodaj faktury**. Receptury konkretnego lokalu są dostępne w jego menu.
 - **Moje konto.** Użytkownik może zmieniać imię, nazwisko i hasło oraz odczytać login. Zapis imienia i nazwiska aktualizuje podpis pod logo. Administrator systemu ma tutaj link do panelu administracyjnego.

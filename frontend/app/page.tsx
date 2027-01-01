@@ -850,14 +850,20 @@ export default function App() {
               Upuść dokumenty dla restauracji {current?.name}
             </div>
           )}
-          {screen === "start" ? (
-            <StartPage />
+          {screen === "start" ||
+          (screen === "settings" && !canManageRestaurant) ? (
+            <StartPage
+              places={places}
+              current={current}
+              sending={sending}
+              select={navigate}
+              compare={() => {
+                navigate(place, "home");
+                open("compare-periods");
+              }}
+            />
           ) : screen === "settings" ? (
-            canManageRestaurant ? (
-              <RestaurantSettings key={place} place={current} notify={notify} />
-            ) : (
-              <StartPage />
-            )
+            <RestaurantSettings key={place} place={current} notify={notify} />
           ) : screen === "recipes" ? (
             <Recipes
               key={recipePlace ?? "library"}
@@ -1856,12 +1862,16 @@ export default function App() {
           close={close}
           className="comparison-dialog"
         >
-          <PeriodComparison
-            key={place}
-            place={place}
-            span={span}
-            categories={cats}
-          />
+          {lastDashboardKey.current === dashboardKey ? (
+            <PeriodComparison
+              key={place}
+              place={place}
+              span={span}
+              categories={cats}
+            />
+          ) : (
+            error || <p role="status">Ustalam okres raportu…</p>
+          )}
         </Modal>
       )}
       {modal === "new" && (
