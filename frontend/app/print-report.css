@@ -86,8 +86,30 @@
     font-weight: 850;
     margin: 0;
   }
-  .report-masthead > span {
+  .report-brand {
     grid-column: 2;
+    display: grid;
+    justify-items: end;
+    gap: 1mm;
+  }
+  .report-brand .brand {
+    color: var(--report-ink);
+    font-size: 13pt;
+    letter-spacing: -0.5pt;
+    gap: 4pt;
+    white-space: nowrap;
+  }
+  .report-brand .brand i {
+    width: 5mm;
+    height: 5mm;
+  }
+  .report-brand .brand svg {
+    width: 3.3mm;
+    height: 3.3mm;
+  }
+  .report-brand .brand sup {
+    font-size: 6.5pt;
+    margin: -4pt 0 0 -3pt;
   }
   .report-meta {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
