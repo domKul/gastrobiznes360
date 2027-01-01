@@ -68,14 +68,16 @@ export function PeriodComparison({
         rows.push({
           ...choice,
           figures,
-          partial: Boolean(
-            response.metadata?.issues ||
-            response.metadata?.periodPending ||
-            figures.stockIncomplete ||
-            (figures.unclassifiedSales && !figures.salesSource) ||
-            (figures.salesSource === "pos" &&
-              figures.posDays < figures.periodDays),
-          ),
+          partial:
+            response.foodCost?.partial ??
+            Boolean(
+              response.metadata?.issues ||
+              response.metadata?.periodPending ||
+              figures.stockIncomplete ||
+              (figures.unclassifiedSales && !figures.salesSource) ||
+              (figures.salesSource === "pos" &&
+                figures.posDays < figures.periodDays),
+            ),
         });
       }
       if (active) setResults(rows);

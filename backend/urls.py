@@ -31,7 +31,7 @@ from .models import AuditEvent, Invoice, Period, Restaurant
 from .parser import Invalid, cents, finalize
 from .photo_invoice import is_photo, photo_preview, reviewed_photo
 from .recipe_views import recipe_api, recipe_photo
-from .reporting import dashboard, get_document, registry
+from .reporting import dashboard, food_cost_report, get_document, registry
 from .roles import role_of
 
 Action = AuditEvent.Action
@@ -188,6 +188,8 @@ def api(req, action):
     if req.method == "GET":
         if action == "report":
             return dashboard(q, place, p)
+        if action == "food-cost-summary":
+            return food_cost_report(q, place, p)
         if action == "documents":
             return registry(q, place, p)
         if action == "document":

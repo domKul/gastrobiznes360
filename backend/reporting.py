@@ -10,8 +10,10 @@ from django.db.models.fields.json import KeyTextTransform
 from django.db.models.functions import Coalesce, NullIf, Replace, Substr
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
+from django.utils.cache import add_never_cache_headers
 
 from .categories import CATEGORIES, invoice_direction
+from .food_cost import food_cost_summary
 from .inventory import inventory_totals
 from .models import Period
 
@@ -238,6 +240,52 @@ def period_totals(query, start, end):
     }
 
 
+def report_periods(place, start, end):
+    return list(
+        Period.objects.filter(restaurant=place, start=start, end=end).values(
+            "start", "end", "values"
+        )
+    )
+
+
+def report_documents(query, place, include):
+    return [
+        document_data(row, place.nip, compact=True)
+        for row in query.filter(include).order_by("-id").values(*FIELDS).iterator()
+    ]
+
+
+def food_cost_report(query, place, params):
+    try:
+        start, end = read_range(params)
+    except ValueError:
+        return failure("Wybierz prawidłowy okres raportu.")
+    query = reporting_scope(query, place.nip)
+    scoped = within(query, start, end)
+    statuses = dict(
+        scoped.order_by().values_list("report_status").annotate(n=Count("pk"))
+    )
+    figures = food_cost_summary(
+        start,
+        end,
+        report_documents(query, place, Q(status="inventory")),
+        report_periods(place, start, end),
+        period_totals(scoped, start, end),
+        statuses,
+    )
+    figures.pop("stockIds")
+    response = JsonResponse(
+        {
+            "restaurant": {"id": place.pk, "name": place.name},
+            "currency": "PLN",
+            "amountUnit": "grosz",
+            **figures,
+        }
+    )
+    add_never_cache_headers(response)
+    return response
+
+
 def dashboard(query, place, params):
     if "start" not in params and "end" not in params:
         return JsonResponse(old_report(query, place))
@@ -284,10 +332,7 @@ def dashboard(query, place, params):
     extras = Q(status="inventory")
     if batch:
         extras |= Q(batch=batch)
-    docs = [
-        document_data(row, place.nip, compact=True)
-        for row in query.filter(extras).order_by("-id").values(*FIELDS).iterator()
-    ]
+    docs = report_documents(query, place, extras)
     months = list(
         query.exclude(report_date__isnull=True)
         .annotate(month=Substr("report_date", 1, 7))
@@ -299,15 +344,16 @@ def dashboard(query, place, params):
     running = statuses.get("queue", 0) + statuses.get("reading", 0)
     issues = selected_statuses.get("review", 0) + selected_statuses.get("error", 0)
     revision = query.aggregate(updated=Max("updated"))["updated"]
+    periods = report_periods(place, start, end)
+    analytics = period_totals(scoped, start, end)
     return JsonResponse(
         {
             "docs": docs,
-            "periods": list(
-                Period.objects.filter(restaurant=place, start=start, end=end).values(
-                    "start", "end", "values"
-                )
+            "periods": periods,
+            "analytics": analytics,
+            "foodCost": food_cost_summary(
+                start, end, docs, periods, analytics, selected_statuses
             ),
-            "analytics": period_totals(scoped, start, end),
             "metadata": {
                 "latest": latest,
                 "lastPurchase": last_purchase["value"],

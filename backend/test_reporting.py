@@ -98,6 +98,57 @@ class ReportEndpointsTests(TestCase):
             [point["date"] for point in wide["daily"]], ["2025-11-01", "2026-11-01"]
         )
 
+    def test_food_cost_summary_matches_dashboard_and_excludes_bar(self):
+        span = {"start": "2026-11-16", "end": "2026-11-30"}
+        self.add(
+            "2026-11-17",
+            direction="purchase",
+            total=3700,
+            lines=[
+                {"name": "Mleko", "category": "Żywność", "value": 3000},
+                {"name": "Woda", "category": "Bar i napoje", "value": 700},
+            ],
+        )
+        self.add(
+            "",
+            status="inventory",
+            stockAssignment={
+                "start": "2026-11-01", "end": "2026-11-15", "kind": "closing"
+            },
+            inventory={"groups": [{"sheet": "Kuchnia", "kind": "Kuchnia", "value": 2000}]},
+        )
+        Period.objects.create(
+            restaurant=self.place, **span, values={"closing": 1000, "sales": 10000}
+        )
+
+        payload = self.get("food-cost-summary", **span)
+        dashboard = self.get("report", **span)["foodCost"]
+        self.assertEqual(payload["restaurant"]["id"], self.place.pk)
+        self.assertNotIn("docs", payload)
+        self.assertNotIn("stockIds", payload)
+        self.assertEqual({key: payload[key] for key in dashboard if key != "stockIds"},
+                         {key: value for key, value in dashboard.items() if key != "stockIds"})
+        self.assertEqual(payload["period"], {"opening": 2000, "closing": 1000, "sales": 10000})
+        self.assertEqual((payload["total"], payload["food"], payload["used"]), (3700, 3000, 4000))
+        self.assertEqual(payload["ratio"], 40)
+        self.assertEqual(payload["missing"], [])
+        self.assertFalse(payload["partial"])
+
+    def test_food_cost_summary_requires_session_and_restaurant_access(self):
+        params = {"place": self.place.pk, "start": "2026-11-01", "end": "2026-11-15"}
+        path = "/api/food-cost-summary"
+        response = self.client.get(path, {**params, "place": self.other.pk})
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(self.client.get(path, {**params, "start": "invalid"}).status_code, 400)
+        response = self.client.get(path, params)
+        self.assertIn("no-store", response["Cache-Control"])
+        payload = response.json()
+        self.assertEqual(payload["missing"], ["opening", "closing", "sales"])
+        self.assertIsNone(payload["used"])
+        self.assertIsNone(payload["ratio"])
+        self.client.logout()
+        self.assertEqual(self.client.get(path, params).status_code, 401)
+
     def test_registry_pagination_and_export_preserve_filter_and_scope(self):
         docs = [
             self.add(
