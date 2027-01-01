@@ -101,6 +101,33 @@ export function PeriodComparison({
     );
   }
 
+  function compare(next: Choice[]) {
+    setLoading(true);
+    setChoices(next);
+    submit(next);
+    setError("");
+  }
+
+  const reportMonth = span.start.slice(0, 7);
+  const canSplitMonth =
+    choices.length === 2 && span.end.startsWith(reportMonth);
+  function compareHalves() {
+    const [year, month] = reportMonth.split("-").map(Number);
+    const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    compare([
+      {
+        id: choices[0].id,
+        start: reportMonth + "-01",
+        end: reportMonth + "-15",
+      },
+      {
+        id: choices[1].id,
+        start: reportMonth + "-16",
+        end: reportMonth + "-" + lastDay,
+      },
+    ]);
+  }
+
   const maximum = Math.max(
     1,
     ...results.map(({ figures }) => Math.abs(figures.total)),
@@ -116,11 +143,7 @@ export function PeriodComparison({
             );
             return;
           }
-          const next = [...choices];
-          setLoading(true);
-          setChoices(next);
-          submit(next);
-          setError("");
+          compare([...choices]);
         }}
       >
         <div className="comparison-periods">
@@ -171,6 +194,11 @@ export function PeriodComparison({
           ))}
         </div>
         <div className="actions">
+          {canSplitMonth && (
+            <button type="button" className="outline" onClick={compareHalves}>
+              Porównaj połowy miesiąca
+            </button>
+          )}
           <button
             type="button"
             className="outline"
@@ -201,6 +229,10 @@ export function PeriodComparison({
         <div className="comparison-results" aria-label="Wyniki porównania">
           {results.map(({ id, start, end, figures, partial }, index) => {
             const difference = figures.total - results[0].figures.total;
+            const missingStock = [
+              figures.period.opening === undefined && "początek",
+              figures.period.closing === undefined && "koniec",
+            ].filter(Boolean);
             return (
               <article key={id} className="comparison-card">
                 <header>
@@ -208,7 +240,9 @@ export function PeriodComparison({
                     {showDate(start)} – {showDate(end)}
                   </h3>
                   <p>
-                    {figures.purchaseCount} rozliczonych faktur
+                    {figures.purchaseCount
+                      ? "Rozliczone faktury zakupu · " + figures.purchaseCount
+                      : "Brak rozliczonych faktur zakupu w tym okresie"}
                     {partial && " · Wynik częściowy"}
                   </p>
                 </header>
@@ -232,16 +266,27 @@ export function PeriodComparison({
                   <div>
                     <dt>Koszty spożywcze</dt>
                     <dd>
-                      {money(
-                        Number.isFinite(figures.used)
-                          ? figures.used
-                          : undefined,
+                      {missingStock.length ? (
+                        <span className="comparison-missing">
+                          Brak stanu magazynu na {missingStock.join(" i ")}{" "}
+                          okresu
+                        </span>
+                      ) : (
+                        money(figures.used)
                       )}
                     </dd>
                   </div>
                   <div>
                     <dt>Sprzedaż spożywcza</dt>
-                    <dd>{money(figures.period.sales)}</dd>
+                    <dd>
+                      {figures.period.sales === undefined ? (
+                        <span className="comparison-missing">
+                          Brak danych o sprzedaży
+                        </span>
+                      ) : (
+                        money(figures.period.sales)
+                      )}
+                    </dd>
                   </div>
                   <div>
                     <dt>Rzeczywisty food cost</dt>
@@ -256,17 +301,8 @@ export function PeriodComparison({
                   <p className="comparison-difference">
                     Zakupy względem okresu 1
                     <strong>
-                      {!!figures.purchaseCount &&
-                        !!results[0].figures.purchaseCount &&
-                        difference > 0 &&
-                        "+"}
-                      {money(
-                        figures.purchaseCount &&
-                          results[0].figures.purchaseCount
-                          ? difference
-                          : undefined,
-                        true,
-                      )}
+                      {difference > 0 && "+"}
+                      {money(difference, true)}
                     </strong>
                   </p>
                 )}
