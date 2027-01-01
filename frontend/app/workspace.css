@@ -343,76 +343,102 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  margin: 28px 0 15px;
   flex-wrap: wrap;
+  gap: 12px;
+  margin: 25px 0 13px;
 }
 .quick-heading h2 {
-  font-size: clamp(24px, 2.7cqi, 34px);
+  font-size: clamp(24px, 2.7cqi, 32px);
 }
-.quick-heading .outline {
-  padding: 8px 12px;
-  min-height: 38px;
+.quick-heading label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  max-width: 100%;
+}
+.quick-heading select {
+  max-width: min(230px, 55vw);
+  padding: 8px 10px;
+}
+.quick-heading > span {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
 }
 .quick-links {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(185px, 100%), 1fr));
+  gap: 14px;
 }
 .quick-links button {
-  background: #fffef9;
+  position: relative;
+  overflow: hidden;
   display: grid;
+  align-content: space-between;
   justify-content: stretch;
-  gap: 4px;
+  min-height: 126px;
+  gap: 12px;
   text-align: left;
-  border: 1px solid var(--line);
-  border-radius: 19px;
-  padding: 20px;
+  border: 1px solid #ffffff24;
+  border-radius: 22px;
+  padding: 16px 18px 22px;
+  color: #fff3d4;
+  background:
+    radial-gradient(ellipse at 90% 15%, #478064 0%, transparent 64%),
+    linear-gradient(120deg, #07372a 15%, #105541 100%);
   white-space: normal;
 }
-.quick-links span {
+.quick-links button:nth-child(2) {
+  background:
+    radial-gradient(ellipse at 90% 15%, #446d60 0%, transparent 64%),
+    linear-gradient(120deg, #102d26 15%, #285143 100%);
+}
+.quick-links button:nth-child(3) {
+  background:
+    radial-gradient(ellipse at 90% 15%, #63774c 0%, transparent 64%),
+    linear-gradient(120deg, #193b2e 15%, #375437 100%);
+}
+.quick-links button::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 6px;
+  background: repeating-conic-gradient(#f9dc97 0 25%, transparent 0 50%) 0 0/12px 12px;
+  opacity: .8;
+}
+.quick-links button > span {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 10px;
-  font-size: 14px;
-  margin-bottom: 8px;
 }
 .quick-links i {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
-  background: #dfeedd;
-  color: #275f47;
+  width: 35px;
+  height: 35px;
+  background: #ffe4a8;
+  color: #214f3a;
   border-radius: 11px;
 }
-.quick-links button:nth-child(2) i {
-  background: #f5e6c6;
-  color: #82531b;
-}
-.quick-links button:nth-child(3) i {
-  background: #ffe3d7;
-  color: #9e371f;
-}
 .quick-links span > svg {
-  margin-left: auto;
-  color: #607267;
-  transition: transform 0.25s;
+  color: #ffe4a8;
+  transition: transform 0.2s ease-out;
 }
 .quick-links strong {
-  font: 500 clamp(22px, 2.85cqi, 38px)/1.2 var(--serif);
-  letter-spacing: -0.04em;
-}
-.quick-links small {
-  font-weight: 550;
+  font: 520 clamp(20px, 2.45cqi, 32px)/1.16 var(--serif);
+  letter-spacing: -0.035em;
 }
 .quick-links button:hover {
   transform: translateY(-3px);
-  border-color: #b2bda5;
-  box-shadow: 0 9px 24px #213c2410;
+  box-shadow: 0 9px 24px #213c2430;
 }
 .quick-links button:hover span > svg {
-  transform: translate(3px, -3px);
+  transform: translate(2px, -2px);
+}
+.quick-links button:focus-visible {
+  outline: 2px solid #9a5d19;
+  outline-offset: 3px;
 }
 .welcome-banner,
 .greeting h1,
@@ -608,41 +634,28 @@
     max-height: 230px;
   }
   .quick-heading {
-    gap: 9px;
     margin: 19px 0 12px;
-  }
-  .quick-heading .outline {
-    font-size: 12px;
   }
   .quick-links {
     grid-template-columns: 1fr;
-    gap: 8px;
+    gap: 9px;
   }
   .quick-links button {
-    grid-template-columns: 1fr auto;
+    display: flex;
+    flex-direction: row-reverse;
     align-items: center;
-    gap: 2px 6px;
-    padding: 13px;
-  }
-  .quick-links span {
-    margin-bottom: 0;
-  }
-  .quick-links span > svg {
-    display: none;
-  }
-  .quick-links strong {
-    grid-row: 1/3;
-    grid-column: 2;
-    font-size: clamp(17px, 5vw, 24px);
+    justify-content: space-between;
+    min-height: 64px;
+    padding: 9px 14px 14px;
+    border-radius: 16px;
   }
   .quick-links i {
-    height: 24px;
-    width: 24px;
+    width: 28px;
+    height: 28px;
     border-radius: 8px;
   }
-  .quick-links small {
-    font-size: 11px;
-    padding-left: 34px;
+  .quick-links button > span {
+    gap: 10px;
   }
 }
 @media screen and (max-width: 640px) {
@@ -681,7 +694,7 @@
   .restaurant-panel,
   .workspace-bar,
   .welcome-banner,
-  .quick-heading button {
+  .welcome-shortcuts {
     display: none;
   }
   .work-area {

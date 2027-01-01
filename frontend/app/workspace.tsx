@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, type ReactNode } from "react";
 import {
   ArrowUpRight,
-  ArrowRight,
+  ChartColumnIncreasing,
   ChartNoAxesCombined,
   ChefHat,
   ChevronDown,
@@ -16,12 +16,10 @@ import {
   Plus,
   ReceiptText,
   Settings,
-  ShoppingBasket,
   Store,
   X,
 } from "lucide-react";
-import type { Place, Span, summary } from "./data";
-import { money, showDate, issue, pending } from "./data";
+import type { Place } from "./data";
 import { Kitchen } from "./kitchen";
 import "./workspace.css";
 
@@ -383,7 +381,36 @@ export function Workspace({
   );
 }
 
-export function StartPage() {
+export function StartPage({
+  places,
+  current,
+  sending,
+  select,
+  compare,
+}: {
+  places: Place[];
+  current?: Place;
+  sending: boolean;
+  select: WorkspaceProps["select"];
+  compare: () => void;
+}) {
+  const links = [
+    ...(current
+      ? [
+          {
+            label: "Porównaj okresy",
+            Icon: ChartColumnIncreasing,
+            action: compare,
+          },
+          {
+            label: "Food cost",
+            Icon: ChartNoAxesCombined,
+            action: () => select(current.id, "home"),
+          },
+        ]
+      : []),
+    { label: "Receptury", Icon: ChefHat, action: () => select(0, "recipes") },
+  ];
   return (
     <section className="welcome">
       <div className="welcome-banner">
@@ -395,6 +422,45 @@ export function StartPage() {
         </div>
         <Kitchen />
       </div>
+      <nav className="welcome-shortcuts" aria-label="Skróty strony głównej">
+        <div className="quick-heading">
+          <h2>Skróty</h2>
+          {current &&
+            (places.length > 1 ? (
+              <label>
+                Restauracja
+                <select
+                  value={current.id}
+                  disabled={sending}
+                  onChange={(event) =>
+                    select(Number(event.target.value), "start")
+                  }
+                >
+                  {places.map((place) => (
+                    <option key={place.id} value={place.id}>
+                      {place.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <span>{current.name}</span>
+            ))}
+        </div>
+        <div className="quick-links">
+          {links.map(({ label, Icon, action }) => (
+            <button type="button" key={label} onClick={action}>
+              <span aria-hidden="true">
+                <i>
+                  <Icon />
+                </i>
+                <ArrowUpRight />
+              </span>
+              <strong>{label}</strong>
+            </button>
+          ))}
+        </div>
+      </nav>
     </section>
   );
 }
