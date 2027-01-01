@@ -432,11 +432,7 @@ export default function App() {
         setLoginEmail("");
       }
     }
-    if (
-      signedIn &&
-      !matchMedia("(prefers-reduced-motion: reduce)").matches &&
-      localStorage.getItem("kitchen-motion") !== "off"
-    ) {
+    if (signedIn && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
       setLoginMotion("flame");
       try {
         await Promise.all([
