@@ -51,6 +51,7 @@ Przykład. Stan początkowy wynosi 12 000 zł, zakupy 35 000 zł, stan końcowy 
 - **Zakupy w czasie** pokazują przebieg zakupów narastająco lub w przedziałach czasu. Przy zakresie dłuższym niż 120 dni podział jest miesięczny. **Struktura wydatków** pokazuje podział kwot netto z faktur. Inwentury wpływają na rozliczenie kosztów spożywczych i procent, a wykresy zakupów pokazują faktury.
 - **Pozycje zakupowe** grupują produkty według nazwy i jednostki z dokumentów. Umożliwiają porównanie ilości, łącznej wartości, średniej ceny i cen na poszczególnych fakturach. Średnia korzysta z pozycji zakupowych z podaną dodatnią ilością. Korekty zmieniają łączną wartość, lecz nie są dodawane do średniej ceny i liczby kupionych jednostek.
 - Różnica między stanami obejmuje także ewentualne straty. Sam wskaźnik nie wskazuje ich przyczyny. Do sprawdzenia skoku wydatków wykorzystaj kategorię, produkt i faktury źródłowe.
+- Przycisk **Porównaj okresy** zestawia wybrany zakres z analogicznym okresem poprzedniego roku. Możesz zmienić daty i dodać kolejne zakresy. Porównanie obejmuje zakupy, koszty, sprzedaż spożywczą i food cost.
 
 ## 5. Zapisz PDF
 
