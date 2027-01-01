@@ -1,5 +1,4 @@
-import { useEffect, useState, type CSSProperties } from "react";
-import { Pause, Play } from "lucide-react";
+import type { CSSProperties } from "react";
 import skillet from "./skillet.png";
 import "./kitchen.css";
 
@@ -88,19 +87,8 @@ function Ingredient({ name }: { name: (typeof ingredients)[number][0] }) {
 }
 
 export function Kitchen({ flare = false }: { flare?: boolean }) {
-  const [paused, pause] = useState(false);
-  useEffect(() => {
-    const reduce = matchMedia("(prefers-reduced-motion: reduce)");
-    pause(reduce.matches || localStorage.getItem("kitchen-motion") === "off");
-  }, []);
   return (
-    <div
-      className={
-        "kitchen" +
-        (paused ? " paused" : "") +
-        (flare && !paused ? " kitchen-ignition" : "")
-      }
-    >
+    <div className={flare ? "kitchen kitchen-ignition" : "kitchen"}>
       <svg viewBox="0 0 620 400" aria-hidden="true" className="skillet">
         <ellipse
           cx="244"
@@ -234,18 +222,6 @@ export function Kitchen({ flare = false }: { flare?: boolean }) {
           </g>
         ))}
       </svg>
-      <button
-        type="button"
-        className="motion-toggle"
-        onClick={() => {
-          localStorage.setItem("kitchen-motion", paused ? "on" : "off");
-          pause(!paused);
-        }}
-        aria-label={paused ? "Włącz animację" : "Wstrzymaj animację"}
-        title={paused ? "Włącz animację" : "Wstrzymaj animację"}
-      >
-        {paused ? <Play /> : <Pause />}
-      </button>
     </div>
   );
 }

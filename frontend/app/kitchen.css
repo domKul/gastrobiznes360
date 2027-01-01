@@ -35,28 +35,6 @@
 .kitchen .glint {
   animation: twinkle 2.3s infinite;
 }
-.kitchen.paused svg * {
-  animation-play-state: paused;
-}
-.motion-toggle {
-  position: absolute;
-  bottom: 2%;
-  right: 0;
-  border: 1px solid #fff4bd64;
-  color: #fff4d8;
-  background: #07291b55;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  z-index: 2;
-}
-.motion-toggle:hover {
-  background: #ffffff33;
-}
-.motion-toggle svg {
-  width: 14px;
-  height: 14px;
-}
 @keyframes sizzle {
   0%,
   12%,
@@ -179,12 +157,6 @@
   }
 }
 
-@media print {
-  .motion-toggle {
-    display: none;
-  }
-}
-
 .kitchen-ignition .stove-flames {
   transform-origin: 224px 361px;
   animation: ignition-rise var(--login-animation, 1125ms) cubic-bezier(.22, .7, .31, 1) both;
@@ -203,6 +175,9 @@
   100% { opacity: .65; transform: scale(1.2, 1.8); }
 }
 @media (prefers-reduced-motion: reduce) {
+  .kitchen .skillet * {
+    animation-play-state: paused;
+  }
   .kitchen-ignition .stove-flames, .kitchen-ignition .lick { animation: none; }
 }
 
