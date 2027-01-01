@@ -1,4 +1,6 @@
 from django.db import models
+from django.db.models.fields.json import KeyTextTransform
+from django.db.models.functions import NullIf
 
 
 class Restaurant(models.Model):
@@ -28,6 +30,21 @@ class Invoice(models.Model):
     batch = models.CharField(max_length=32)
     info = models.JSONField(default=dict)
     updated = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        indexes = (
+            models.Index(
+                models.F("restaurant"),
+                NullIf(KeyTextTransform("date", "info"), models.Value("")),
+                name="invoice_place_date_idx",
+            ),
+            models.Index(
+                fields=["restaurant", "status", "id"], name="invoice_place_status_idx"
+            ),
+            models.Index(
+                fields=["restaurant", "batch"], name="invoice_place_batch_idx"
+            ),
+        )
 
 
 class Period(models.Model):

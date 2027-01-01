@@ -92,7 +92,7 @@ export function PrintReport({
             <div>
               <dt>Zakupy netto</dt>
               <dd>{money(report.total)}</dd>
-              <small>Liczba rozliczonych faktur · {report.ok.length}</small>
+              <small>Liczba rozliczonych faktur · {report.purchaseCount}</small>
             </div>
             <div>
               <dt>Koszty spożywcze</dt>

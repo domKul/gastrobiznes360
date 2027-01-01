@@ -418,7 +418,6 @@ tbody tr:hover {
   background: #e5f1e7;
   color: #18634e;
 }
-.extra,
 [hidden] {
   display: none;
 }
@@ -871,9 +870,6 @@ select {
   td button {
     font-size: 10px;
     padding: 4px;
-  }
-  .extra {
-    display: table-row;
   }
   tr {
     break-inside: avoid;
