@@ -16,6 +16,7 @@ import {
   Upload,
   Trash2,
   ChartNoAxesCombined,
+  ChartColumnIncreasing,
   ReceiptText,
   BookOpen,
   RotateCcw,
@@ -50,6 +51,7 @@ import { PhotoInvoiceForm } from "./photo-invoice";
 import { Recipes } from "./recipes";
 import { PurchaseProductList } from "./purchase-product-list";
 import { PrintReport, type PrintMode } from "./print-report";
+import { PeriodComparison } from "./period-comparison";
 
 const LOGIN_ANIMATION_MS = 1125;
 const REMEMBERED_LOGIN = "gastro:remembered-login";
@@ -84,10 +86,12 @@ function Modal({
   title,
   children,
   close,
+  className,
 }: {
   title: string;
   children: ReactNode;
   close: () => void;
+  className?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -98,6 +102,7 @@ function Modal({
   return (
     <dialog
       ref={ref}
+      className={className}
       onCancel={close}
       onClick={(e) => {
         if (e.target === ref.current) close();
@@ -909,6 +914,15 @@ export default function App() {
                       PDF
                     </button>
                   </>
+                )}
+                {screen === "home" && (
+                  <button
+                    className="outline"
+                    disabled={!place || loading}
+                    onClick={() => open("compare-periods")}
+                  >
+                    <ChartColumnIncreasing /> Porównaj okresy
+                  </button>
                 )}
                 <button
                   className="primary"
@@ -1834,6 +1848,20 @@ export default function App() {
             W oknie drukowania wybierz „Zapisz jako PDF”.{" "}
             {incomplete ? "Raport będzie oznaczony jako częściowy." : ""}
           </p>
+        </Modal>
+      )}
+      {modal === "compare-periods" && (
+        <Modal
+          title="Porównaj okresy"
+          close={close}
+          className="comparison-dialog"
+        >
+          <PeriodComparison
+            key={place}
+            place={place}
+            span={span}
+            categories={cats}
+          />
         </Modal>
       )}
       {modal === "new" && (

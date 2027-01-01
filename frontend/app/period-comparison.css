@@ -1,0 +1,111 @@
+.comparison-dialog {
+  width: min(1050px, 94%);
+}
+.period-comparison,
+.comparison-periods,
+.comparison-results {
+  display: grid;
+  gap: 16px;
+}
+.comparison-periods,
+.comparison-results {
+  grid-template-columns: repeat(auto-fit, minmax(min(258px, 100%), 1fr));
+}
+.comparison-range {
+  min-inline-size: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.comparison-range legend {
+  padding: 0 4px;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 750;
+}
+.comparison-range input {
+  width: 100%;
+  padding: 8px;
+}
+.comparison-range button {
+  min-height: 39px;
+  padding: 8px;
+}
+.comparison-card {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fffefa;
+}
+.comparison-card header {
+  margin-bottom: 12px;
+}
+.comparison-card h3,
+.comparison-card p,
+.comparison-card dl {
+  margin: 0;
+}
+.comparison-card h3 {
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.comparison-card dl > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+}
+.comparison-card dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+.comparison-card dd {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.comparison-card dl > .comparison-total {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  border: 0;
+  border-radius: 9px;
+  background: #ecf2e9;
+}
+.comparison-total dd {
+  font: 620 23px/1.1 var(--serif);
+}
+.comparison-bar {
+  height: 5px;
+  margin-top: 6px;
+  border-radius: 5px;
+  background: #d7e2d6;
+  overflow: hidden;
+}
+.comparison-bar i {
+  display: block;
+  height: 100%;
+  background: #286750;
+  border-radius: inherit;
+}
+.comparison-card .comparison-difference {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+}
+.comparison-difference strong {
+  color: var(--ink);
+  white-space: nowrap;
+}
