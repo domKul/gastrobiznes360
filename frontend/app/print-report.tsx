@@ -9,6 +9,7 @@ import {
   type summary,
 } from "./data";
 import { SpendingRing, spendingShare } from "./charts";
+import { Mark } from "./workspace";
 import "./print-report.css";
 
 export type PrintMode = "summary" | "details" | "register";
@@ -62,7 +63,10 @@ export function PrintReport({
       <header className="report-header">
         <div className="report-masthead">
           {authorName && <p className="report-author">{authorName}</p>}
-          <span>Wydruk {new Date().toLocaleDateString("pl-PL")}</span>
+          <div className="report-brand">
+            <Mark />
+            <span>Wydruk {new Date().toLocaleDateString("pl-PL")}</span>
+          </div>
         </div>
         <h1>{title}</h1>
         <div className="report-meta">
