@@ -260,6 +260,12 @@ def food_cost_report(query, place, params):
         start, end = read_range(params)
     except ValueError:
         return failure("Wybierz prawidłowy okres raportu.")
+    response = JsonResponse(food_cost_data(query, place, start, end))
+    add_never_cache_headers(response)
+    return response
+
+
+def food_cost_data(query, place, start, end):
     query = reporting_scope(query, place.nip)
     scoped = within(query, start, end)
     statuses = dict(
@@ -274,16 +280,12 @@ def food_cost_report(query, place, params):
         statuses,
     )
     figures.pop("stockIds")
-    response = JsonResponse(
-        {
-            "restaurant": {"id": place.pk, "name": place.name},
-            "currency": "PLN",
-            "amountUnit": "grosz",
-            **figures,
-        }
-    )
-    add_never_cache_headers(response)
-    return response
+    return {
+        "restaurant": {"id": place.pk, "name": place.name},
+        "currency": "PLN",
+        "amountUnit": "grosz",
+        **figures,
+    }
 
 
 def dashboard(query, place, params):

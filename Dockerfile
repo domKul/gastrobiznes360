@@ -17,4 +17,4 @@ COPY backend backend
 COPY manage.py .
 COPY static static
 COPY --from=frontend /ui/out frontend/out
-CMD ["gunicorn","--bind","0.0.0.0:8000","--workers","2","--timeout","120","backend.wsgi:application"]
+CMD ["gunicorn","--bind","0.0.0.0:8000","--workers","2","--timeout","120","-k","uvicorn_worker.UvicornWorker","backend.asgi:application"]

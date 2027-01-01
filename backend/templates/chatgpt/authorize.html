@@ -1,0 +1,21 @@
+{% extends "chatgpt/base.html" %}
+{% block title %}Dostęp do raportów{% endblock %}
+{% block content %}
+<h1>Udostępnij raporty</h1>
+{% if error %}
+    <p class="error" role="alert">Nie udało się rozpocząć połączenia. Wróć do ChatGPT i spróbuj ponownie.</p>
+{% else %}
+    <p><strong>{{ application.name }}</strong> prosi o dostęp do podsumowań Food cost dla restauracji dostępnych na Twoim koncie.</p>
+    <p>W odpowiedzi na pytanie wtyczka może przekazać do ChatGPT zagregowane kwoty i daty raportu.</p>
+    <p>Zalogowano jako <strong>{{ request.user.get_username }}</strong>.</p>
+    <form method="post">
+        {% csrf_token %}
+        {{ form.non_field_errors }}
+        {% for field in form.hidden_fields %}{{ field }}{{ field.errors }}{% endfor %}
+        <div class="actions">
+            <button type="submit" class="secondary">Anuluj</button>
+            <button type="submit" name="allow" value="true">Zezwól na odczyt</button>
+        </div>
+    </form>
+{% endif %}
+{% endblock %}

@@ -79,6 +79,7 @@ docker compose stop
 - **Nowy serwer z lokalnym portem aplikacji.** Bazowa konfiguracja wystawia aplikację na `127.0.0.1:8765`. Dodaj domenę do `GASTRO_HOSTS`, ustaw `GASTRO_HTTPS=1` i skieruj ruch przez reverse proxy z TLS. Proxy zachowuje nagłówek `Host` i przekazuje `X-Forwarded-Proto: https`.
 - **Istniejący VPS.** Nakładka [deploy/vps.compose.yaml](deploy/vps.compose.yaml) usuwa lokalne wystawienie portu i dodaje Nginx w zewnętrznej sieci proxy. Używa `GASTRO_PROXY_NETWORK` i wspólnego pliku środowiska instancji. Wdrażaj wersję z aktualnego `main`, zachowując istniejący wolumen PostgreSQL.
 - **Kopia zapasowa.** Polecenie `docker compose exec -T db pg_dump -U gastro -Fc gastro > gastro.dump` zapisuje bazę. Osobno zabezpiecz plik środowiska. Zachowanie `DJANGO_SECRET_KEY` jest potrzebne, aby po przeniesieniu instancji odczytać istniejące tokeny KSeF.
+- **ChatGPT.** [Podłączenie wtyczki MCP](docs/chatgpt.md) opisuje włączenie odczytu raportów i połączenie konta.
 - **Zmiany.** Nowe funkcje powstają na osobnych gałęziach. Po sprawdzeniu i akceptacji trafiają przez pull request do `main`, a zatwierdzona wersja jest wdrażana na VPS.
 - **Kod.** [frontend/app](frontend/app) zawiera widoki i style, [backend](backend) API, import, modele i testy, a [deploy](deploy) konfigurację środowiska VPS. [Przewodnik po interfejsie](docs/frontend.md).
 

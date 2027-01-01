@@ -10,15 +10,11 @@ from django.shortcuts import get_object_or_404
 from PIL import Image, ImageOps
 
 from .audit import record
-from .models import AuditEvent, Recipe, RecipeIngredient, Restaurant
+from .models import AuditEvent, Recipe, RecipeIngredient
+from .roles import accessible_restaurants
 
 UNITS = ("g", "kg", "ml", "l", "szt.")
 MAX_PHOTO_BYTES = 5 * 1024 * 1024
-
-
-def accessible_restaurants(user):
-    places = Restaurant.objects.all()
-    return places if user.is_superuser else places.filter(users=user)
 
 
 def visible_recipes(user):
