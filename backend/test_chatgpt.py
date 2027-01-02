@@ -101,7 +101,9 @@ class ChatGPTConnectorTests(TransactionTestCase):
         flow = self.client.get("/oauth/authorize/", self.authorization, secure=True)
         self.assertEqual(flow.status_code, 302)
         next_path = parse_qs(urlsplit(flow["Location"]).query)["next"][0]
-        self.assertContains(self.client.get(flow["Location"], secure=True), "Połącz konto")
+        login_page = self.client.get(flow["Location"], secure=True)
+        self.assertContains(login_page, "Połącz konto")
+        self.assertContains(login_page, '<meta name="referrer" content="same-origin">')
         signed_in = self.form(
             "/oauth/login/",
             {"username": "TEST-CHATGPT", "password": "login-do-testu", "next": next_path},
